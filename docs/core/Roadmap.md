@@ -5,6 +5,32 @@ Later changes are recorded in `docs/changes/YYYYMMDD.md`.
 Each step ends with a stated check. Follow the repo's iterative loop: plan,
 write the failing check first, build, verify, document.
 
+## Current order (from 2026-12-22)
+
+Reordered on 2026-12-22; decisions in `docs/changes/20261222.md`. A workspace is now one group inside a church.
+The older order below is paused; it stays for history.
+
+1. **Auth recheck.** Find and fix the sign-out after about a day, then the auth pages (sign in, check your email,
+   link expired, accept invitation, your workspaces) and "Continue as" for the last account on the device.
+   Check: a session survives a day of inactivity; each auth state has its own screen.
+2. **Workspace approval.** Platform admin flag and pending list; requester sees waiting or rejected; only Owner and
+   Admins invite.
+   Check: a pending workspace cannot be opened; a Member's invite request is refused.
+3. **Clean-up.** Delete Services, Songs, Media Tools, Events, Announcements and the public site code; hide Captions;
+   keep all tables and data.
+   Check: `npm test`, types and lint pass; Captions routes are refused; no migration drops a table.
+4. **People fields.** Phone, email, address, notes; Ministries shown as Teams with no defaults.
+   Check: contact fields are hidden without People view.
+5. **CSV and Excel.** Import with preview and duplicate check; export with column tickboxes.
+   Check: nothing is saved before confirm; sensitive fields are unticked by default.
+6. **Google Sheets.** Connect, import and export on demand.
+   Check: a Member without People view cannot import or export.
+
+Later: live Sheets sync, custom fields, a church level above workspaces, dropping old tables after a backup,
+finances, attendance.
+
+## Paused order (2026-10-26 to 2026-12-21)
+
 ## Done
 
 - Legacy `src/app/(workspace)/*` route tree deleted. `w/[workspaceSlug]` is the
