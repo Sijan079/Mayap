@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronRight, LogOut, Plus, Send, X } from "lucide-react";
+import { ChevronRight, Loader2, LogOut, Plus, Send, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MayapLogo } from "@/features/mayap/ui/logo";
 import { avatar, btnGhost, btnPrimary, btnSecondary, card, chipRole, field, initials } from "@/features/mayap/ui/styles";
 import RememberAccount from "@/features/mayap/auth/remember-account";
@@ -24,6 +24,16 @@ export default function WorkspacesClient({
   openRequest: boolean;
 }) {
   const [requestOpen, setRequestOpen] = useState(openRequest);
+  const [opening, setOpening] = useState<string | null>(null);
+
+  // Coming back with the Back button restores this page as it was: clear the "Opening" state.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => {
+      if (event.persisted) setOpening(null);
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   return (
     <div className="mayap min-h-dvh">
@@ -59,7 +69,13 @@ export default function WorkspacesClient({
               <Link
                 key={workspace.slug}
                 href={`/w/${encodeURIComponent(workspace.slug)}/people`}
-                className={`${card} flex min-h-[76px] items-center gap-4 px-4 py-3 text-my-ink no-underline hover:bg-my-sand`}
+                aria-busy={opening === workspace.slug}
+                onClick={(event) => {
+                  // Entering a workspace takes a moment: show it, and ignore a second press.
+                  if (opening) event.preventDefault();
+                  else setOpening(workspace.slug);
+                }}
+                className={`${card} flex min-h-[76px] items-center gap-4 px-4 py-3 text-my-ink no-underline hover:bg-my-sand ${opening && opening !== workspace.slug ? "opacity-50" : ""}`}
               >
                 <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-my-marigold font-my-display text-xl font-bold text-my-on-marigold">
                   {workspace.name.trim()[0]?.toUpperCase() ?? "?"}
@@ -71,7 +87,13 @@ export default function WorkspacesClient({
                     {workspace.people} people
                   </span>
                 </span>
-                <ChevronRight className="h-5 w-5 text-my-ink-mid" aria-hidden="true" />
+                {opening === workspace.slug ? (
+                  <span className="flex items-center gap-2 text-sm font-semibold text-my-ink-mid">
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Opening
+                  </span>
+                ) : (
+                  <ChevronRight className="h-5 w-5 text-my-ink-mid" aria-hidden="true" />
+                )}
               </Link>
             ))}
           </div>

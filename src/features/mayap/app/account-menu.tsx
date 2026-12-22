@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ChevronsUpDown, LogOut } from "lucide-react";
-import Link from "next/link";
+import { ChevronsUpDown, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { signOutToLogin } from "@/features/mayap/auth/sign-out";
 import { LAST_ACCOUNT_KEY, parseLastAccount } from "@/features/mayap/auth/last-account";
@@ -69,9 +68,6 @@ export default function AccountMenu({ account, collapsed }: { account: AccountIn
             </span>
           </div>
           <span className="my-1 h-px bg-my-line" aria-hidden="true" />
-          <Link role="menuitem" href="/workspaces" className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink no-underline hover:bg-my-sand">
-            <ArrowLeftRight className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> Switch workspace
-          </Link>
           <button type="button" role="menuitem" onClick={() => void signOutToLogin()} className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand">
             <LogOut className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> Sign out
           </button>
