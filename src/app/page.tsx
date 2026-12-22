@@ -16,8 +16,8 @@ export default function Home() {
     <main className="mayap min-h-screen">
       <header className="border-b border-my-line">
         <div className="mx-auto flex min-h-20 max-w-[1120px] items-center justify-end gap-3 px-6">
-          <Link href="/login" className="inline-flex min-h-12 items-center px-3 text-[17px] font-bold text-my-brand no-underline">Sign in</Link>
-          <Link href={REQUEST_HREF} className={`${btnPrimary} font-bold`}>Request a workspace</Link>
+          <Link href={REQUEST_HREF} className={`${btnSecondary} font-bold`}>Request a workspace</Link>
+          <Link href="/login" className={`${btnPrimary} font-bold`}>Sign in</Link>
         </div>
       </header>
 

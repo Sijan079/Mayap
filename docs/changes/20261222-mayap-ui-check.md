@@ -29,6 +29,7 @@ changed yet; they wait until the owner accepts these decisions as permanent.
   one-tap button (fix after the first phone test).
 - **Landing videos.** The five hero loops and the Psalm photo from the canvas are in `public/brand/`
   (about 1.5 MB), cross-faded by `hero-video.tsx`, hidden for reduced motion. Not cached offline.
+- **Sign in lands on Workspaces.** The list always shows first, even with one workspace; the old auto-jump is gone. On the landing header, Sign in is the primary button and Request a workspace the secondary.
 - **Account row (canvas App Screens #7).** The sidebar ends with the avatar and name; Sign out and
   Switch workspace are in its pop-up. On phones the More sheet opens with the account.
 - **Sign out is now this device only** (`scope: "local"`). The old Sign out button used the

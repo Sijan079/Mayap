@@ -37,7 +37,7 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
           {collapsed ? <MayapMark size={32} /> : <MayapLogo size={30} />}
         </div>
         <Link
-          href="/workspaces?list=1"
+          href="/workspaces"
           title={collapsed ? workspaceName : undefined}
           className={`flex min-h-12 items-center gap-3 rounded-[10px] border border-my-line bg-my-card px-3 text-my-ink no-underline hover:bg-my-sand ${collapsed ? "justify-center px-0" : ""}`}
         >
@@ -128,7 +128,7 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
             <Link href={`${base}/settings`} onClick={() => setMoreOpen(false)} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
               <Settings className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> Settings
             </Link>
-            <Link href="/workspaces?list=1" className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
+            <Link href="/workspaces" className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
               <ArrowLeftRight className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> Switch workspace
             </Link>
             <button type="button" onClick={() => void signOutToLogin()} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-left text-[17px] font-semibold text-my-danger hover:bg-my-sand">

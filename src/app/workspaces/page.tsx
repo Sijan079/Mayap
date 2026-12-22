@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { requireAuthenticatedUser } from "@/lib/security-context";
 import WorkspacesClient from "@/features/mayap/workspaces/workspaces-client";
@@ -6,12 +5,12 @@ import WorkspacesClient from "@/features/mayap/workspaces/workspaces-client";
 export const dynamic = "force-dynamic";
 
 type WorkspacesPageProps = {
-  searchParams: Promise<{ request?: string; list?: string }>;
+  searchParams: Promise<{ request?: string }>;
 };
 
 export default async function WorkspacesPage({ searchParams }: WorkspacesPageProps) {
   const user = await requireAuthenticatedUser();
-  const { request, list } = await searchParams;
+  const { request } = await searchParams;
   const memberships = await prisma.workspaceMembership.findMany({
     where: { userId: user.id, status: "ACTIVE" },
     orderBy: { workspace: { name: "asc" } },
@@ -35,9 +34,6 @@ export default async function WorkspacesPage({ searchParams }: WorkspacesPagePro
   }));
 
   const wantsRequest = request === "1";
-  if (workspaces.length === 1 && !wantsRequest && list !== "1") {
-    redirect(`/w/${encodeURIComponent(workspaces[0].slug)}/people`);
-  }
 
   return <WorkspacesClient email={user.email} name={user.displayName} workspaces={workspaces} openRequest={wantsRequest} />;
 }
