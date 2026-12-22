@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isHiddenModulePath } from "@/lib/module-gates";
 import { getAuthCallbackRecoveryUrl } from "@/lib/auth-redirect";
 import { isGlobalApiPathForProxy, isPublicPathForProxy } from "@/lib/proxy-paths";
 import { updateSession } from "@/lib/supabase/proxy";
@@ -27,6 +28,14 @@ export async function proxy(request: NextRequest) {
   );
   if (!authConfigured && process.env.NODE_ENV !== "production") return NextResponse.next();
   if (!authConfigured) return new NextResponse("Supabase Auth is not configured.", { status: 503 });
+
+  // A hidden module (Captions) is refused before anything else, signed in or not. The public caption pages
+  // skip the proxy (see the matcher), so they refuse themselves in the page and the feed route.
+  if (isHiddenModulePath(request.nextUrl.pathname)) {
+    return request.nextUrl.pathname.startsWith("/api/")
+      ? NextResponse.json({ error: "Not found." }, { status: 404 })
+      : new NextResponse("Not found.", { status: 404 });
+  }
 
   const authCallbackRecoveryUrl = getAuthCallbackRecoveryUrl(request.url);
   if (authCallbackRecoveryUrl) return NextResponse.redirect(authCallbackRecoveryUrl);

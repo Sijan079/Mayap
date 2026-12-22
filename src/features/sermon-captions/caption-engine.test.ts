@@ -169,11 +169,6 @@ export async function runCaptionEngineTests() {
   assert.match(page, /onStopExisting=\{engine\.requestStop\}/);
   assert.match(page, /onStart=\{startCaptions\}/);
 
-  // The sign-out question warns when captions are live.
-  const shell = read("src", "components", "workspace-shell.tsx");
-  assert.match(shell, /useOptionalCaptionEngine\(/);
-  assert.match(shell, /Captions are live\. Signing out will stop them for everyone reading\./);
-
   // The microphone is allowed on every workspace page, not only the Captions page: the policy comes from
   // the page that first loaded, so a booth that opened Services first could not start captions.
   const config = read("next.config.ts");

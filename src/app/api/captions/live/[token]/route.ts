@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { captionViewerStatus, feedCacheControl, selectViewerSession, type CaptionPublicStatus } from "@/features/sermon-captions/caption-contract";
 import { isViewerToken } from "@/features/sermon-captions/caption-link";
+import { CAPTIONS_ENABLED } from "@/lib/module-gates";
 import { reportRouteFailure } from "@/lib/observability";
 
 // The cache is short and shared, so the load on the database does not grow with the audience. Nothing
@@ -15,6 +16,8 @@ function respond(body: object, status: number, cacheStatus: CaptionPublicStatus 
 // The public feed behind a church's one listener link. It returns the church name and caption text
 // only, never People, Ministry, or attendance data.
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
+  // Captions is hidden (see module-gates.ts). This feed skips the proxy, so it refuses itself.
+  if (!CAPTIONS_ENABLED) return respond({ error: "Caption link not found." }, 404, "invalid");
   try {
     const { token } = await params;
     if (!isViewerToken(token)) return respond({ error: "Caption link not found." }, 404, "invalid");

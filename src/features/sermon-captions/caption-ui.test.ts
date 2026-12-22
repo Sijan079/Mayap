@@ -286,7 +286,8 @@ export function runCaptionUiTests() {
   // Both stop buttons are red, to say this ends the broadcast. Red is visible at rest, not only on hover.
   const controls = read("caption-controls.tsx");
   assert.equal((controls.match(/ui-btn-danger-solid/g) ?? []).length, 2);
-  assert.doesNotMatch(controls, /ui-btn-secondary/);
+  // The Pause and Resume button is the only secondary one; neither stop button is.
+  assert.equal((controls.match(/ui-btn-secondary/g) ?? []).length, 1);
   const dangerCss = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8");
   const solidStart = dangerCss.indexOf(".ui-btn-danger-solid {");
   const solidRule = dangerCss.slice(solidStart, dangerCss.indexOf("}", solidStart));

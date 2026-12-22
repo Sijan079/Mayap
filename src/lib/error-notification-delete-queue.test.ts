@@ -42,10 +42,8 @@ test("transient failures remain queued and an already deleted item is acknowledg
   assert.deepEqual(queue.getPending("workspace:user"), []);
 });
 
-test("the page queues only visible items and the shell excludes queued items from its badge", () => {
+test("the page queues only visible items", () => {
   const page = readFileSync(join(process.cwd(), "src/components/error-notifications-page.tsx"), "utf8");
-  const shell = readFileSync(join(process.cwd(), "src/components/workspace-shell.tsx"), "utf8");
   assert.match(page, /queueDeletes\(notifications\.map\(\(item\) => item\.id\)\)/);
   assert.match(page, /filter\(\(item\) => !pendingSet\.has\(item\.id\)\)/);
-  assert.match(shell, /filter\(\(item\) => !pendingNotificationDeletes\.has\(item\.id\)\)/);
 });

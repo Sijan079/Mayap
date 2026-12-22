@@ -3,28 +3,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export function runFeedbackTests() {
-  const shell = readFileSync(join(process.cwd(), "src", "components", "workspace-shell.tsx"), "utf8");
+  // The Report issue button lived in the old workspace shell, which the Mayap UI check (2026-12-22) replaced.
+  // The route and the client error reporting are still checked here.
   const apiClient = readFileSync(join(process.cwd(), "src", "lib", "api-client.ts"), "utf8");
   const papInbox = readFileSync(join(process.cwd(), "src", "features", "pap", "hooks", "use-pap-inbox.ts"), "utf8");
   const routePath = join(process.cwd(), "src", "app", "api", "feedback", "route.ts");
   const schema = readFileSync(join(process.cwd(), "prisma", "schema.prisma"), "utf8");
 
-  assert.match(shell, /feedbackOpen/);
-  assert.match(shell, /<Dialog open=\{feedbackOpen\}/);
-  assert.match(shell, /apiFetch\("\/api\/feedback"/);
-  assert.match(shell, /Sending report…/);
-  assert.match(shell, /Report sent to GitHub\./);
-  assert.match(shell, /onError: \(\) => undefined/);
-  assert.match(shell, /worshipflow:error/);
-  assert.match(shell, /unhandledrejection/);
-  assert.match(shell, /Report issue/);
-  assert.match(shell, /setFeedbackKind\("ISSUE"\)/);
-  assert.match(shell, /setFeedbackMessage\(details\)/);
-  assert.match(shell, /action: \{ label: "Report issue"/);
-  assert.match(shell, /showToast\("Sending report/);
-  assert.match(shell, /showToast\("Report sent to GitHub\.", "success"\)/);
-  assert.match(shell, /<MessageSquare className="h-4 w-4" \/>[\s\S]*?Report\s*<\/button>/);
-  assert.doesNotMatch(shell, /github\.com\/Sijan079\/WorshipFlow\/issues\/new/);
   assert.ok(existsSync(routePath));
 
   const route = readFileSync(routePath, "utf8");

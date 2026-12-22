@@ -61,3 +61,27 @@ changed yet; they wait until the owner accepts these decisions as permanent.
 - Email sign-in inside an installed iPhone app cannot work: the link opens in another browser, which
   lacks the PKCE code verifier. Use Google there, or add a code-entry sign-in later.
 - Run a security review of the branch before merging to `main` (auth changes).
+
+## Old modules removed (branch `mayap-project-overhaul`)
+
+**Deleted from the code:** Services, Songs and the song formatter, Media Tools (backgrounds, background removal,
+resize, QR, comment cards, extractor), Events, Announcements, and the public site (`/c/{slug}`, page builder,
+posts). This covers their routes, features, components, libraries, scripts and tests, the old workspace shell and
+the design-system gallery, and the `package.json` scripts that ran them.
+
+**Hidden, not deleted:** Sermon Captions. `src/lib/module-gates.ts` has `CAPTIONS_ENABLED = false`.
+The proxy answers 404 for `/captions`, `/api/captions`, `/api/caption-sessions`, `/api/caption-link` and the
+workspace-scoped versions. The public listener page and feed skip the proxy, so they refuse themselves.
+Turn it back on by setting the flag to `true`.
+
+**Kept:** every database table and all data (dropping them is a later step, after a backup), People,
+Ministries, Pap (phone to desktop sharing), error notifications, feedback, the auth routes, the dashboard
+route, and `api/settings/{integrations,usage,workspace}`. Also kept: the old People, Ministries and Settings
+screens and their libraries, which the new Mayap UI no longer reaches; sweep them when the data layer is built.
+
+**Changed:** the daily keep-alive no longer extends event series. `/c` and `formatter-cleanup` are no longer
+public in the proxy. `validation.ts`, `api-client.ts` and `settings-server.ts` were cut down to what is still used.
+Tests for deleted code were removed; tests that read deleted files were trimmed.
+
+**Follow-ups:** `module-access.ts` still lists EVENTS, ANNOUNCEMENTS and SITE (stored grants may exist);
+`AGENTS.md` scope list and `docs/core/` still describe the removed modules; drop the removed tables later.

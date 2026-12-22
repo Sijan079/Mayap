@@ -57,5 +57,6 @@ export function runDialogTitleTests() {
       }
     }
   }
-  assert.ok(checked >= 20, `Expected to check at least 20 dialog titles, checked ${checked}`);
+  // Most dialogs went with the removed modules (2026-12-22), so the floor is lower: it only guards against the scan finding nothing.
+  assert.ok(checked >= 10, `Expected to check at least 10 dialog titles, checked ${checked}`);
 }

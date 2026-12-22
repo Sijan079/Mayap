@@ -30,9 +30,9 @@ export function runOperationalDesignTokenTests() {
   assert.match(tokensSource, /\/\* Operational workspace palette: Services and Teams \*\//);
   assert.match(tokensSource, /--palette-workspace-canvas: #ffffff;/);
   assert.match(tokensSource, /--palette-workspace-control-inactive: #f1f5f9;/);
-  assert.match(tokensSource, /--palette-workspace-accent: #7c3aed;/);
-  assert.match(tokensSource, /--palette-workspace-accent-hover: #8754ee;/);
-  assert.ok(contrastRatio("#8754ee", "#ffffff") >= 4.5, "Primary hover must retain readable white text.");
+  assert.match(tokensSource, /--palette-workspace-accent: #4338ca;/);
+  assert.match(tokensSource, /--palette-workspace-accent-hover: #3730a3;/);
+  assert.ok(contrastRatio("#3730a3", "#ffffff") >= 4.5, "Primary hover must retain readable white text.");
   assert.ok(contrastRatio("#b91c1c", "#ffffff") >= 4.5, "Danger hover must retain readable white text.");
   assert.match(tokensSource, /--workspace-surface-panel-strong: var\(--palette-workspace-control-inactive\);/);
   assert.match(tokensSource, /--workspace-elevation-raised:/);

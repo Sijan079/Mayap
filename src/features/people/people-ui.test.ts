@@ -118,18 +118,6 @@ export function runPeopleUiTests() {
   assert.match(names, /status: \{ notIn: \["ARCHIVED", "INACTIVE"\] \}/);
   assert.doesNotMatch(names, /birthdate|baptism/);
 
-  // The service screens read People, not the old servant roster, and the dead fixed-role form
-  // and its "add to roster" prompt are gone.
-  const servicesPage = readFileSync(join(process.cwd(), "src", "components", "services-page-client.tsx"), "utf8");
-  const serviceBuilder = readFileSync(join(process.cwd(), "src", "components", "service-builder-client.tsx"), "utf8");
-  for (const source of [servicesPage, serviceBuilder]) {
-    assert.doesNotMatch(source, /\/api\/servants/);
-    assert.doesNotMatch(source, /formatServantDisplayName/);
-  }
-  assert.match(servicesPage, /fetchPeopleNames/);
-  assert.match(serviceBuilder, /fetchPeopleNames/);
-  assert.doesNotMatch(servicesPage, /function ServiceFormFields|collectUnlistedServantNames|Unlisted servants found|createMissingServantsMutation/);
-
   // The Status menu stands on its own: no explanatory line is shown under it.
   const dialog = readFileSync(join(process.cwd(), "src", "features", "people", "person-dialog.tsx"), "utf8");
   assert.doesNotMatch(dialog, /STATUS_DESCRIPTIONS/);
@@ -141,9 +129,5 @@ export function runPeopleUiTests() {
   assert.match(peoplePage, /!ministry\.serviceOnly/);
   assert.match(ministriesPage, /!ministry\.serviceOnly/);
 
-  // The screens are reachable: nav entries exist and the page gate checks PEOPLE access.
-  const shell = readFileSync(join(process.cwd(), "src", "components", "workspace-shell.tsx"), "utf8");
-  assert.match(shell, /href: "\/people"/);
-  assert.match(shell, /href: "\/ministries"/);
   // Old implementation: the Mayap UI check (2026-12-22) replaced this route with People, Teams and Settings.
 }

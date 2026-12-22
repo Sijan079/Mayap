@@ -1,6 +1,6 @@
 import "dotenv/config";
 import prisma from "../src/lib/prisma.ts";
-import { seedChecklistPresets, seedMinistries, seedServiceTemplatePresets } from "../src/lib/settings-server.ts";
+import { seedMinistries } from "../src/lib/settings-server.ts";
 
 const TARGET_NAME = "Angeles City Bible Church";
 const TARGET_SLUG = "angeles-city-bible-church";
@@ -43,8 +43,6 @@ async function main() {
       create: { workspaceId: migrated.id, userId: owner.id, role: "OWNER", status: "ACTIVE" },
     });
     await seedMinistries(tx, migrated.id);
-    await seedChecklistPresets(tx, migrated.id);
-    await seedServiceTemplatePresets(tx, migrated.id);
   });
 
   console.log(`Migrated workspace to ${TARGET_NAME} (${TARGET_SLUG}) and assigned ${ownerEmail} as OWNER.`);
