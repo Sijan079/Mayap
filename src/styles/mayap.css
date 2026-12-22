@@ -105,6 +105,11 @@
   --shadow-my-sheet: var(--my-shadow-sheet);
 }
 
+/* Phone overscroll shows the body: keep it on the Mayap ground wherever a Mayap screen is shown. */
+body:has(.mayap) {
+  background: var(--my-ground);
+}
+
 /* Root of every Mayap screen. */
 .mayap {
   background: var(--my-ground);

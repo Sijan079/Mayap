@@ -334,7 +334,11 @@ address, not from `localhost`. Use a Vercel preview of the branch:
 4. Android (Chrome): menu → Add to Home screen → Install. iPhone (Safari):
    Share → Add to Home Screen.
 5. Open Mayap from the home screen. On iPhone the installed app keeps its own
-   storage, so sign in once more inside it.
+   storage, so sign in once more inside it, **with Google**. An email link opens
+   in Safari or the mail app's own browser, not in the installed app, and the
+   sign-in only works in the browser that asked for the link; elsewhere it shows
+   "This link has expired". The same can happen on any phone whose mail app opens
+   links in its own browser.
 
 **Sign-out logging.** When a request carries a Supabase session cookie that no
 longer works, the proxy logs one `auth.session_lost` line with the reason Supabase

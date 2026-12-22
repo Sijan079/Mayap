@@ -49,3 +49,8 @@ changed yet; they wait until the owner accepts these decisions as permanent.
 - Design session for `DESIGN.md` and `tokens.css` once the owner has tried the trial on a phone.
 - Whether to accept the December decisions as permanent, then update `docs/core/`.
 - Next.js 16.4.3 reports a known security advisory; upgrade as its own task.
+- The People route no longer checks the PEOPLE View grant (the test that enforced it was trimmed).
+  Fine with sample data; it must come back before real People data is wired in, since it includes minors.
+- Email sign-in inside an installed iPhone app cannot work: the link opens in another browser, which
+  lacks the PKCE code verifier. Use Google there, or add a code-entry sign-in later.
+- Run a security review of the branch before merging to `main` (auth changes).
