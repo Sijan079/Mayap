@@ -4,7 +4,7 @@ import { ChevronRight, CircleAlert, Clock3, Loader2, Mail } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { getAuthRedirectUrl } from "@/lib/auth-redirect";
+import { getAuthRedirectUrl, safeNextPath } from "@/lib/auth-redirect";
 import { MayapLogo } from "@/features/mayap/ui/logo";
 import { avatar, btnGhost, btnPrimary, btnSecondary, card, field, initials } from "@/features/mayap/ui/styles";
 import { firstName, LAST_ACCOUNT_KEY, parseLastAccount, type LastAccount } from "./last-account";
@@ -18,13 +18,8 @@ const errorText: Record<string, string> = {
   invalid_invitation: "This invitation is not for this email, or it has expired.",
 };
 
-function safeNext(value?: string) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/workspaces";
-  return value;
-}
-
 export default function SignInClient({ next, error }: { next?: string; error?: string }) {
-  const nextPath = safeNext(next);
+  const nextPath = safeNextPath(next);
   const [account, setAccount] = useState<LastAccount | null>(null);
   const [view, setView] = useState<View>(error && EXPIRED_ERRORS.has(error) ? "expired" : "other");
   const [email, setEmail] = useState("");
