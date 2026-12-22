@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { LAST_ACCOUNT_KEY, type LastAccount } from "./last-account";
+import { LAST_ACCOUNT_KEY, providerFor, type LastAccount } from "./last-account";
 
 // Saves the signed-in account on this device so the next sign-in can offer "Continue as".
 export default function RememberAccount() {
@@ -15,7 +15,7 @@ export default function RememberAccount() {
         email: user.email,
         name: typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : null,
         avatarUrl: typeof meta.avatar_url === "string" && meta.avatar_url.startsWith("https://") ? meta.avatar_url : null,
-        provider: user.app_metadata?.provider === "google" ? "google" : "email",
+        provider: providerFor(user),
       };
       window.localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify(account));
     });

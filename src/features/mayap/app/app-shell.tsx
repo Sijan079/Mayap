@@ -7,6 +7,7 @@ import { useState } from "react";
 import { MayapLogo, MayapMark } from "@/features/mayap/ui/logo";
 import RememberAccount from "@/features/mayap/auth/remember-account";
 import { signOutToLogin } from "@/features/mayap/auth/sign-out";
+import AccountMenu, { AccountAvatar, type AccountInfo } from "./account-menu";
 import { btnSecondary } from "@/features/mayap/ui/styles";
 
 // The Mayap app frame. From 640px: a collapsible left sidebar. Below 640px: a bottom tab bar with
@@ -18,7 +19,7 @@ const NAV = [
   { href: "settings", label: "Settings", Icon: Settings },
 ] as const;
 
-export default function AppShell({ workspaceSlug, workspaceName, children }: { workspaceSlug: string; workspaceName: string; children: React.ReactNode }) {
+export default function AppShell({ workspaceSlug, workspaceName, account, children }: { workspaceSlug: string; workspaceName: string; account: AccountInfo; children: React.ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -71,15 +72,7 @@ export default function AppShell({ workspaceSlug, workspaceName, children }: { w
             {collapsed ? <PanelLeftOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> : <PanelLeftClose className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
             {collapsed ? null : "Collapse"}
           </button>
-          <button
-            type="button"
-            onClick={() => void signOutToLogin()}
-            aria-label={collapsed ? "Sign out" : undefined}
-            className={`flex min-h-12 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink-mid hover:bg-my-sand ${collapsed ? "justify-center px-0" : ""}`}
-          >
-            <LogOut className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-            {collapsed ? null : "Sign out"}
-          </button>
+          <AccountMenu account={account} collapsed={collapsed} />
         </div>
       </aside>
 
@@ -124,6 +117,14 @@ export default function AppShell({ workspaceSlug, workspaceName, children }: { w
             className="flex w-full flex-col gap-1 rounded-t-[28px] bg-my-card px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 shadow-my-sheet"
           >
             <span className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-my-line" aria-hidden="true" />
+            <div className="flex items-center gap-3 px-3 py-2">
+              <AccountAvatar account={account} size={44} />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-[17px] font-semibold text-my-ink">{account.name}</span>
+                <span className="truncate text-sm text-my-ink-muted">{account.email}</span>
+              </span>
+            </div>
+            <span className="my-1 h-px bg-my-line" aria-hidden="true" />
             <Link href={`${base}/settings`} onClick={() => setMoreOpen(false)} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
               <Settings className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> Settings
             </Link>

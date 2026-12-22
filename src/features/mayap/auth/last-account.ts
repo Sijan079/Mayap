@@ -30,3 +30,10 @@ export function parseLastAccount(raw: string | null): LastAccount | null {
 export function firstName(account: LastAccount) {
   return account.name?.split(/\s+/)[0] || account.email.split("@")[0];
 }
+
+// Google wins when it is linked at all: a person who first used an email link and later added Google
+// should get the one-tap button, not another email.
+export function providerFor(user: { identities?: { provider: string }[] | null; app_metadata?: { provider?: string } | null }): LastAccount["provider"] {
+  if (user.identities?.some((identity) => identity.provider === "google")) return "google";
+  return user.app_metadata?.provider === "google" ? "google" : "email";
+}

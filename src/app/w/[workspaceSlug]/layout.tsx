@@ -14,11 +14,15 @@ export default async function WorkspaceSlugLayout({
   const { workspaceSlug } = await params;
   const context = await requireWorkspaceContext(workspaceSlug).catch(() => null);
   if (!context) notFound();
-  const workspace = await prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
-  if (!workspace) notFound();
+  const [workspace, user] = await Promise.all([
+    prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } }),
+    prisma.user.findUnique({ where: { id: context.userId }, select: { email: true, displayName: true } }),
+  ]);
+  if (!workspace || !user) notFound();
+  const account = { name: user.displayName?.trim() || user.email.split("@")[0], email: user.email };
 
   return (
-    <AppShell workspaceSlug={workspaceSlug} workspaceName={workspace.name}>
+    <AppShell workspaceSlug={workspaceSlug} workspaceName={workspace.name} account={account}>
       {children}
     </AppShell>
   );

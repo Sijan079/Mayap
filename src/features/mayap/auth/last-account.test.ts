@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { firstName, parseLastAccount } from "./last-account.ts";
+import { firstName, parseLastAccount, providerFor } from "./last-account.ts";
 
 export function runLastAccountTests() {
   assert.equal(parseLastAccount(null), null);
@@ -15,4 +15,10 @@ export function runLastAccountTests() {
   assert.equal(odd?.avatarUrl, null);
   assert.equal(odd?.provider, "email");
   assert.equal(firstName(odd!), "paolo");
+
+  // Email first, Google linked later: still Google, so "Continue as" does not send an email link.
+  assert.equal(providerFor({ app_metadata: { provider: "email" }, identities: [{ provider: "email" }, { provider: "google" }] }), "google");
+  assert.equal(providerFor({ app_metadata: { provider: "email" }, identities: [{ provider: "email" }] }), "email");
+  assert.equal(providerFor({ app_metadata: { provider: "google" } }), "google");
+  assert.equal(providerFor({}), "email");
 }

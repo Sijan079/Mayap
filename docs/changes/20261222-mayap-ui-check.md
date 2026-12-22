@@ -24,7 +24,13 @@ changed yet; they wait until the owner accepts these decisions as permanent.
   "old implementation".
 - **Continue as.** After sign-in, the device remembers the last account (email, name, picture,
   provider) in `localStorage` (`mayap:last-account`). No tokens are stored. Google accounts
-  continue with a `login_hint`; email accounts get a new link.
+  continue with a `login_hint`; email accounts get a new link. Google counts as the provider whenever it is
+  a linked identity, so a person who first used an email link and later added Google still gets the
+  one-tap button (fix after the first phone test).
+- **Landing videos.** The five hero loops and the Psalm photo from the canvas are in `public/brand/`
+  (about 1.5 MB), cross-faded by `hero-video.tsx`, hidden for reduced motion. Not cached offline.
+- **Account row (canvas App Screens #7).** The sidebar ends with the avatar and name; Sign out and
+  Switch workspace are in its pop-up. On phones the More sheet opens with the account.
 - **Sign out is now this device only** (`scope: "local"`). The old Sign out button used the
   default global scope, which ends the session on every device; that may explain some of the
   "signed out after about a day" reports.
