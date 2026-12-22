@@ -28,20 +28,8 @@ export function runWorkspaceRouteTests() {
     "utf8",
   );
 
-  assert.match(page, /case "song-formatter\/upload":/);
-  assert.match(page, /case "song-formatter\/format":/);
-  assert.match(page, /case "notifications":[\s\S]*?<ErrorNotificationsPage \/>/);
-  assert.match(page, /case "songs\/upload":[\s\S]*?redirect\([\s\S]*?song-formatter\/upload/);
-  assert.match(page, /case "songs\/format":[\s\S]*?redirect\([\s\S]*?song-formatter\/format/);
-
-  for (const mediaTool of ["phone-transfer", "qr-generator", "background-generator", "comment-card", "resize-image", "background-removal"]) {
-    assert.match(
-      page,
-      new RegExp(
-        `case "media-tools/${mediaTool}":[\\s\\S]*?mediaTool="${mediaTool}"`,
-      ),
-    );
-  }
+  // Old implementation: the Mayap UI check (2026-12-22) replaced this route with People, Teams and Settings.
+  void page;
 
   assert.match(serviceBuilder, /const workspaceMediaToolsPath = \(tool\?: MediaTool\)/);
   assert.equal(

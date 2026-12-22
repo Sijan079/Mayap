@@ -1,55 +1,72 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check, FileMusic, ListChecks, UsersRound } from "lucide-react";
-import LandingSignalCarousel from "@/components/landing-signal-carousel";
+import { MayapMark } from "@/features/mayap/ui/logo";
+import { btnPrimary, btnSecondary } from "@/features/mayap/ui/styles";
 
-const workflowSteps = [
-  ["01", "Prepare", "Set the service context.", FileMusic],
-  ["02", "Order", "Keep every block in sequence.", ListChecks],
-  ["03", "Assign", "Give each detail an owner.", UsersRound],
-  ["04", "Hand off", "Make the room ready to run.", Check],
-] as const;
+const REQUEST_HREF = "/workspaces?request=1";
+
+const reasons = [
+  { n: "1", title: "Everything in one place", text: "Records were scattered across chats, notebooks and spreadsheets. Mayap gives each ministry one list, so nobody has to hunt for it." },
+  { n: "2", title: "Always up to date", text: "Lists go stale when they are hard to change. In Mayap a name, number or team is a quick edit, so everyone sees the latest." },
+  { n: "3", title: "Clear who cares", text: "Every ministry shows who leads it and who to ask, so a person who needs follow-up never falls through the cracks." },
+];
 
 export default function Home() {
   return (
-    <main className="landing-editorial min-h-screen overflow-x-hidden bg-[#090512] text-[#f7f1ff] selection:bg-[#8f4dff] selection:text-white">
-      <div className="relative mx-auto max-w-[1440px] border-x border-[#a875ff]/15 bg-[linear-gradient(to_right,transparent_0,transparent_calc(25%_-_1px),rgba(168,117,255,.13)_25%,transparent_calc(25%_+_1px),transparent_calc(50%_-_1px),rgba(168,117,255,.13)_50%,transparent_calc(50%_+_1px),transparent_calc(75%_-_1px),rgba(168,117,255,.13)_75%,transparent_calc(75%_+_1px))] px-5 sm:px-8 lg:px-12">
-        <header className="flex min-h-16 items-center justify-between border-b border-[#a875ff]/25">
-          <Link href="/" aria-label="WorshipFlow home" className="inline-flex min-h-11 items-center font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f7f1ff]">WorshipFlow</Link>
-          <nav className="flex items-center gap-4 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#cdb5ef]" aria-label="Primary navigation">
-            <a href="#workflow" className="hidden transition-colors hover:text-white sm:inline">How it works</a>
-            <Link href="/login?next=%2Fworkspaces" className="inline-flex min-h-11 items-center border border-[#f7f1ff] bg-[#8f4dff] px-4 text-[11px] font-bold tracking-[0.14em] text-white transition-colors hover:bg-white hover:text-[#090512] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a875ff]">Sign in</Link>
-          </nav>
-        </header>
+    <main className="mayap min-h-screen">
+      <header className="border-b border-my-line">
+        <div className="mx-auto flex min-h-20 max-w-[1120px] items-center justify-end gap-3 px-6">
+          <Link href="/login" className="inline-flex min-h-12 items-center px-3 text-[17px] font-bold text-my-brand no-underline">Sign in</Link>
+          <Link href={REQUEST_HREF} className={`${btnPrimary} font-bold`}>Request a workspace</Link>
+        </div>
+      </header>
 
-        <section className="mx-auto max-w-4xl px-0 py-14 text-center sm:py-16 lg:py-16">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a875ff]">Worship production OS / 01</p>
-          <h1 className="landing-editorial-title mx-auto mt-6 max-w-4xl font-black uppercase leading-[0.8] tracking-[-0.08em] text-[#f7f1ff]">Make the <span className="text-[#a875ff]">service</span> visible.</h1>
-          <p className="mx-auto mt-8 max-w-2xl text-base leading-7 text-[#cdb5ef] sm:text-lg">WorshipFlow gives church tech and production teams one calm place to build the order, coordinate the people, and hand off a service that is ready to run.</p>
-          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
-            <Link href="/login?next=%2Fworkspaces" className="inline-flex min-h-12 items-center justify-center gap-2 bg-[#8f4dff] px-5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#b58aff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Enter workspace <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
-            <a href="#workflow" className="inline-flex min-h-12 items-center justify-center px-4 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#cdb5ef] hover:text-white">See the workflow ↓</a>
+      <section className="relative overflow-hidden bg-my-hero">
+        <div className="relative mx-auto flex min-h-[560px] max-w-[1120px] flex-col items-center justify-center gap-5 px-6 py-16 text-center">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+            <MayapMark size={104} bowlClassName="fill-my-hero-ink stroke-my-hero-ink" className="h-auto w-[clamp(64px,12vw,104px)]" />
+            <h1 className="m-0 text-[clamp(64px,16vw,112px)] font-bold leading-none tracking-[-0.03em] text-my-hero-ink">Mayap</h1>
           </div>
-        </section>
+          <p className="m-0 max-w-[640px] text-[clamp(20px,5.4vw,26px)] font-semibold leading-[1.38] text-my-hero-ink">
+            Your church groups, with their people in one place.
+          </p>
+        </div>
+      </section>
 
-        <section className="-mt-2 border-y border-[#a875ff]/25 py-8 sm:py-10" aria-label="WorshipFlow product preview">
-          <div className="mb-6 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-[#9f84c7]"><span>One clear view of the service</span><span className="text-[#a875ff]">Live preparation / 02</span></div>
-          <LandingSignalCarousel />
-        </section>
+      <section className="mx-auto flex max-w-[1120px] flex-col gap-10 px-6 pb-10 pt-[clamp(56px,12vw,88px)]">
+        <h2 className="m-0 text-[clamp(30px,8vw,44px)] font-bold leading-[1.18] tracking-[-0.02em]">Why we built Mayap</h2>
+        <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
+          {reasons.map((reason) => (
+            <div key={reason.n} className="flex flex-col gap-3.5 rounded-[20px] border border-my-line bg-my-card p-[clamp(24px,6vw,32px)]">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-my-marigold font-my-display text-2xl font-bold text-my-on-marigold">{reason.n}</span>
+              <h3 className="m-0 text-[26px] font-bold leading-8">{reason.title}</h3>
+              <p className="m-0 text-lg leading-7 text-my-ink-mid">{reason.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-        <section id="workflow" className="scroll-mt-6 py-16 sm:py-20 lg:py-24">
-          <div className="mx-auto max-w-3xl text-center"><p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a875ff]">How it works / 03</p><h2 className="mt-5 text-4xl font-black uppercase leading-[0.88] tracking-[-0.06em] text-[#f7f1ff] sm:text-6xl">Fits the way your team already prepares.</h2><p className="mx-auto mt-6 max-w-2xl text-sm leading-6 text-[#cdb5ef] sm:text-base">No complicated setup, no changing how you work. WorshipFlow slots between your service planning and the room, keeping the structured first pass clear for everyone.</p></div>
-          <div className="mx-auto mt-12 grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
-            {workflowSteps.map(([number, title, description, Icon], index) => <div key={number} className="relative"><div className={`min-h-52 border p-5 text-center transition-colors ${index === 2 ? "border-[#b58aff] bg-gradient-to-br from-[#211334] via-[#3b1d68] to-[#6f35c5]" : "border-[#a875ff]/35 bg-[#10091c]"}`}><div className={`mx-auto flex h-14 w-14 items-center justify-center ${index === 2 ? "bg-gradient-to-br from-[#d6c2ff] to-[#8f4dff] text-[#150a27]" : "bg-[#432680] text-[#f7f1ff]"}`}><Icon className="h-6 w-6" aria-hidden="true" /></div><p className="mt-6 font-semibold text-[#f7f1ff]">{title}</p><p className={`mt-5 font-mono text-[10px] uppercase leading-5 tracking-[0.08em] ${index === 2 ? "text-[#f0e7ff]" : "text-[#bda6db]"}`}>{description}</p></div>{index < workflowSteps.length - 1 ? <ArrowRight className="absolute -right-5 top-1/2 hidden h-5 w-5 -translate-y-1/2 text-[#a875ff]/45 lg:block" aria-hidden="true" /> : null}</div>)}
-          </div>
-          <p className="mt-6 text-center font-mono text-[10px] italic uppercase tracking-[0.12em] text-[#9f84c7]">WorshipFlow supports professional judgment; it keeps the service order visible.</p>
-        </section>
+      <section className="bg-my-hero text-my-hero-ink">
+        <div className="mx-auto flex max-w-[1120px] flex-col items-center gap-6 px-6 py-[clamp(56px,12vw,88px)] text-center">
+          <MayapMark size={88} bowlClassName="fill-my-hero-ink stroke-my-hero-ink" />
+          <p className="m-0 max-w-[760px] font-my-display text-[clamp(32px,8.5vw,48px)] font-bold leading-[1.17] tracking-[-0.02em]">Taste and see that the Lord is good.</p>
+          <span className="text-lg leading-7 text-my-hero-ink-muted">Psalm 34:8 · “Mayap” is Kapampangan for good.</span>
+        </div>
+      </section>
 
-        <section className="overflow-hidden border-y border-[#a875ff]/25 py-10" aria-label="WorshipFlow workflow areas"><div className="landing-workflow-viewport focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a875ff]" tabIndex={0} aria-label="Moving workflow labels; focus to pause"><div className="landing-workflow-track flex w-max items-center font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9f84c7]"><div className="flex shrink-0 items-center gap-12 pr-12 sm:gap-24 sm:pr-24"><span className="text-[#a875ff]">Works with your workflow</span><span>Order</span><span>People</span><span>Songs</span><span>Outputs</span></div><div aria-hidden="true" className="landing-workflow-duplicate flex shrink-0 items-center gap-12 pr-12 sm:gap-24 sm:pr-24"><span className="text-[#a875ff]">Works with your workflow</span><span>Order</span><span>People</span><span>Songs</span><span>Outputs</span></div><div aria-hidden="true" className="landing-workflow-duplicate flex shrink-0 items-center gap-12 pr-12 sm:gap-24 sm:pr-24"><span className="text-[#a875ff]">Works with your workflow</span><span>Order</span><span>People</span><span>Songs</span><span>Outputs</span></div></div></div></section>
+      <section className="mx-auto flex max-w-[1120px] flex-col items-center gap-6 px-6 py-[clamp(56px,12vw,88px)] text-center">
+        <h2 className="m-0 max-w-[720px] text-[clamp(30px,8vw,44px)] font-bold leading-[1.18] tracking-[-0.02em]">Bring your ministry in.</h2>
+        <p className="m-0 max-w-[560px] text-[19px] leading-[30px] text-my-ink-mid">Request a workspace for your church. We will set it up and send you the invitations.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href={REQUEST_HREF} className={`${btnPrimary} min-h-[52px] font-bold`}>Request a workspace</Link>
+          <Link href="/login" className={`${btnSecondary} min-h-[52px] border-2 border-my-brand bg-transparent font-bold text-my-brand`}>Sign in</Link>
+        </div>
+      </section>
 
-        <section className="py-16 text-center sm:py-24"><p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a875ff]">Ready when you are / 04</p><h2 className="mx-auto mt-5 max-w-3xl text-4xl font-black uppercase leading-[0.85] tracking-[-0.06em] text-[#f7f1ff] sm:text-6xl">Make Sunday easier to run.</h2><p className="mx-auto mt-6 max-w-xl text-sm leading-6 text-[#cdb5ef]">Build one clear service, give every detail a home, and walk into the room with confidence.</p><Link href="/login?next=%2Fworkspaces" className="mt-8 inline-flex min-h-12 items-center gap-2 bg-[#8f4dff] px-5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#b58aff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Enter your workspace <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link></section>
-
-        <footer className="flex flex-col gap-3 border-t border-[#a875ff]/25 py-6 font-mono text-[10px] uppercase tracking-[0.12em] text-[#9f84c7] sm:flex-row sm:items-center sm:justify-between"><span>WorshipFlow · Production clarity for Sunday morning.</span><Link href="/login?next=%2Fworkspaces" className="text-[#f7f1ff] hover:text-[#a875ff]">Sign in to continue →</Link></footer>
-      </div>
+      <footer className="border-t border-my-line bg-my-card">
+        <div className="mx-auto flex max-w-[1120px] justify-end px-6 py-7">
+          <span className="text-[15px] leading-[22px] text-my-ink-mid">© 2026 Mayap. All rights reserved.</span>
+        </div>
+      </footer>
     </main>
   );
 }

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
+import { describeSessionLoss } from "./session-loss";
 
 export async function updateSession(request: NextRequest, response: NextResponse) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -19,6 +20,12 @@ export async function updateSession(request: NextRequest, response: NextResponse
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
-  return { response, authenticated: Boolean(data?.claims?.sub) };
+  const cookieNames = request.cookies.getAll().map((cookie) => cookie.name);
+  const { data, error } = await supabase.auth.getClaims();
+  const authenticated = Boolean(data?.claims?.sub);
+
+  const loss = describeSessionLoss({ cookieNames, authenticated, error, pathname: request.nextUrl.pathname });
+  if (loss) console.warn(JSON.stringify(loss));
+
+  return { response, authenticated };
 }

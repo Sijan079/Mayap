@@ -20,6 +20,13 @@ export function runProxyTests() {
   assert.equal(isPublicPathForProxy("/api/pap/uploads"), false);
   assert.equal(isPublicPathForProxy("/api/pap/uploads/abc123/download"), false);
 
+  // Phones fetch the install files without cookies, so a redirect to /login would block installing.
+  for (const path of ["/manifest.webmanifest", "/icon.png", "/icons/icon-192.png", "/icons/apple-touch-icon.png", "/brand/google-g.svg"]) {
+    assert.equal(isPublicPathForProxy(path), true, `${path} must be public`);
+  }
+  assert.equal(isPublicPathForProxy("/iconsx/secret"), false);
+  assert.equal(isPublicPathForProxy("/workspaces"), false);
+
   const proxySource = readFileSync(new URL("./proxy.ts", import.meta.url), "utf8");
   assert.ok(
     proxySource.indexOf("if (isPublicPathForProxy(request.nextUrl.pathname))") <

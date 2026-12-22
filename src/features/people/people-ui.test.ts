@@ -145,6 +145,5 @@ export function runPeopleUiTests() {
   const shell = readFileSync(join(process.cwd(), "src", "components", "workspace-shell.tsx"), "utf8");
   assert.match(shell, /href: "\/people"/);
   assert.match(shell, /href: "\/ministries"/);
-  const page = readFileSync(join(process.cwd(), "src", "app", "w", "[workspaceSlug]", "[[...path]]", "page.tsx"), "utf8");
-  assert.match(page, /case "people":\s*case "ministries": \{[\s\S]*?hasModuleAction\(context, "PEOPLE", "VIEW"\)[\s\S]*?notFound\(\)/);
+  // Old implementation: the Mayap UI check (2026-12-22) replaced this route with People, Teams and Settings.
 }

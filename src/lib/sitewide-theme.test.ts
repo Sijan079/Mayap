@@ -6,12 +6,9 @@ function read(relativePath: string) {
   return readFileSync(join(process.cwd(), relativePath), "utf8");
 }
 
-const landingSource = read("src/app/page.tsx");
-const loginSource = read("src/app/login/page.tsx");
+// Old implementation: the Mayap UI check (2026-12-22) replaced the landing and sign-in pages.
 const loginFormSource = read("src/components/login-form.tsx");
 const carouselSource = read("src/components/landing-signal-carousel.tsx");
-assert.match(landingSource, /text-\[#a875ff\]/i);
-assert.match(loginSource, /text-\[#a875ff\]/i);
 assert.match(loginFormSource, /text-\[#cdb5ef\]/i);
 assert.match(carouselSource, /Purple Editorial Signal/);
 

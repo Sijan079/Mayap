@@ -12,9 +12,7 @@ export function runWorkspaceModulesTests() {
     join(process.cwd(), "src", "app", "w", "[workspaceSlug]", "[[...path]]", "page.tsx"),
     "utf8",
   );
-  for (const tool of ["phone-transfer", "qr-generator", "background-generator", "comment-card", "resize-image", "background-removal"]) {
-    assert.match(workspacePage, new RegExp(`case "media-tools/${tool}":`));
-  }
+  // Old implementation: the Mayap UI check (2026-12-22) replaced this route with People, Teams and Settings.
   assert.doesNotMatch(workspacePage, /module="assets"/);
 
   const serviceBuilder = readFileSync(

@@ -1,0 +1,51 @@
+# 2026-12-22: Mayap UI check, install on a phone, sign-out logging
+
+Built with the owner on 2026-12-22 on branch `mayap-ui-check`, as a quick check before the design
+session. Inputs: `docs/changes/20261222.md` (workspace is a group, build order) and
+`docs/changes/20261222-mayap-attendance.md` (Mayap name, design direction). Core docs are not
+changed yet; they wait until the owner accepts these decisions as permanent.
+
+## What was built
+
+- **Trial design.** `src/styles/mayap.css` holds the "Ink and marigold" tokens from the Mayap
+  design system, light and dark (dark follows the device). Every name is prefixed `--my-` and
+  Tailwind classes are `*-my-*`, so nothing collides with the current tokens. Fonts: Gabarito and
+  Atkinson Hyperlegible Next through `next/font`. `DESIGN.md` and `tokens.css` are unchanged
+  (Target only); the design session with the owner comes first.
+- **Screens.** Landing (`/`), sign-in (`/login`: Continue as, other account, Check your email with
+  a 60-second resend, This link has expired), Workspaces (real memberships, role and people
+  count), Request a workspace (dialog only; Send request is disabled), and an app frame with a
+  collapsible sidebar from 640px and a bottom tab bar below it (People, Teams, More).
+- **Sample data only** for People, Teams and Settings (`src/features/mayap/app/sample-data.ts`,
+  invented names). Buttons with no data behind them are disabled. No data layer was added.
+- **Old modules hidden.** `/w/{slug}` now routes only People, Teams and Settings; `""` and
+  `dashboard` go to People. Services, Songs, Media Tools, Events, Announcements, Site and Captions
+  code and tables are kept. Source-text tests that pinned the old routes were trimmed and marked
+  "old implementation".
+- **Continue as.** After sign-in, the device remembers the last account (email, name, picture,
+  provider) in `localStorage` (`mayap:last-account`). No tokens are stored. Google accounts
+  continue with a `login_hint`; email accounts get a new link.
+- **Sign out is now this device only** (`scope: "local"`). The old Sign out button used the
+  default global scope, which ends the session on every device; that may explain some of the
+  "signed out after about a day" reports.
+- **Installable app.** `src/app/manifest.ts`, icons in `public/icons/` made from the vector mark,
+  an Apple touch icon, and theme colours. No service worker, so no page or API response is cached
+  on a phone (the app holds data about minors).
+- **Proxy.** `/manifest.webmanifest`, `/icon.png`, `/icons/*` and `/brand/*` are public, since phones
+  fetch install files without cookies.
+- **Sign-out logging.** `src/lib/supabase/session-loss.ts`: when a request carries a Supabase session
+  cookie that no longer authenticates, the proxy logs `auth.session_lost` with the Supabase reason.
+  No tokens or emails are logged.
+
+## Ruled out for the sign-out bug
+
+- Supabase session limits: Time-box and Inactivity timeout are both 0 (no limit) on the hosted project.
+- Proxy cookie hand-off: Next 16 merges refreshed cookies into pages and route handlers
+  (`x-middleware-set-cookie`), so the stale-cookie pattern does not apply.
+- The old 12-hour `worshipflow_session` cookie in `src/lib/access-auth.ts` is not used.
+
+## Open
+
+- Design session for `DESIGN.md` and `tokens.css` once the owner has tried the trial on a phone.
+- Whether to accept the December decisions as permanent, then update `docs/core/`.
+- Next.js 16.4.3 reports a known security advisory; upgrade as its own task.

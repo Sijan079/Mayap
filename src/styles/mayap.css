@@ -1,0 +1,148 @@
+/*
+ * Mayap trial theme ("Ink and marigold"), from the Mayap design system artifact.
+ * Target only: DESIGN.md and tokens.css are unchanged until the owner's design session.
+ * Every name is prefixed --my- so it cannot collide with the current tokens.
+ */
+
+:root {
+  --my-ground: #fbf7ee;
+  --my-card: #ffffff;
+  --my-sand: #f1ece0;
+  --my-ink: #1c1915;
+  --my-ink-mid: #4d463d;
+  --my-ink-muted: #5c554b;
+  --my-line: #e7e1d6;
+  --my-field-border: #7c7365;
+  --my-disabled: #8a8174;
+  --my-brand: #23409a;
+  --my-brand-hover: #1b3380;
+  --my-on-brand: #ffffff;
+  --my-brand-tint: #e8edfb;
+  --my-marigold: #f2b134;
+  --my-on-marigold: #1c1915;
+  --my-chip-wash: #fdf0d1;
+  --my-chip-text: #6b4a00;
+  --my-danger: #b42318;
+  --my-on-danger: #ffffff;
+  --my-danger-wash: #fdecea;
+  --my-success: #1f6b45;
+  --my-success-wash: #e3f3ea;
+  --my-warning: #7c3f00;
+  --my-warning-wash: #fef3c7;
+  --my-scrim: rgba(28, 25, 21, 0.5);
+  /* The logo bowl: Mayap blue on light, cream on dark. Hero areas always sit on blue. */
+  --my-logo-bowl: #23409a;
+  --my-hero: #23409a;
+  --my-hero-ink: #fbf7ee;
+  --my-hero-ink-muted: #c9d3f4;
+  --my-shadow-popover: 0 8px 24px -4px rgba(28, 25, 21, 0.2);
+  --my-shadow-sheet: 0 -8px 24px -4px rgba(28, 25, 21, 0.2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --my-ground: #141311;
+    --my-card: #1f1d1a;
+    --my-sand: #2a2723;
+    --my-ink: #f2ede4;
+    --my-ink-mid: #cdc6b8;
+    --my-ink-muted: #b5ad9f;
+    --my-line: #37332e;
+    --my-field-border: #8a8174;
+    --my-disabled: #6f685d;
+    --my-brand: #8fa8f5;
+    --my-brand-hover: #a9bdf8;
+    --my-on-brand: #141311;
+    --my-brand-tint: #222a45;
+    --my-chip-wash: #3a2f12;
+    --my-chip-text: #f2cf7a;
+    --my-danger: #f2958b;
+    --my-on-danger: #141311;
+    --my-danger-wash: #3b1c19;
+    --my-success: #7fd1a1;
+    --my-success-wash: #17301f;
+    --my-warning: #f5d98a;
+    --my-warning-wash: #3a2f12;
+    --my-scrim: rgba(0, 0, 0, 0.65);
+    --my-logo-bowl: #fbf7ee;
+    --my-hero: #1b2c66;
+  }
+}
+
+@theme inline {
+  --color-my-ground: var(--my-ground);
+  --color-my-card: var(--my-card);
+  --color-my-sand: var(--my-sand);
+  --color-my-ink: var(--my-ink);
+  --color-my-ink-mid: var(--my-ink-mid);
+  --color-my-ink-muted: var(--my-ink-muted);
+  --color-my-line: var(--my-line);
+  --color-my-field-border: var(--my-field-border);
+  --color-my-disabled: var(--my-disabled);
+  --color-my-brand: var(--my-brand);
+  --color-my-brand-hover: var(--my-brand-hover);
+  --color-my-on-brand: var(--my-on-brand);
+  --color-my-brand-tint: var(--my-brand-tint);
+  --color-my-marigold: var(--my-marigold);
+  --color-my-on-marigold: var(--my-on-marigold);
+  --color-my-chip-wash: var(--my-chip-wash);
+  --color-my-chip-text: var(--my-chip-text);
+  --color-my-danger: var(--my-danger);
+  --color-my-on-danger: var(--my-on-danger);
+  --color-my-danger-wash: var(--my-danger-wash);
+  --color-my-success: var(--my-success);
+  --color-my-success-wash: var(--my-success-wash);
+  --color-my-warning: var(--my-warning);
+  --color-my-warning-wash: var(--my-warning-wash);
+  --color-my-scrim: var(--my-scrim);
+  --color-my-logo-bowl: var(--my-logo-bowl);
+  --color-my-hero: var(--my-hero);
+  --color-my-hero-ink: var(--my-hero-ink);
+  --color-my-hero-ink-muted: var(--my-hero-ink-muted);
+  --font-my-display: var(--font-gabarito), system-ui, sans-serif;
+  --font-my-sans: var(--font-atkinson), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shadow-my-popover: var(--my-shadow-popover);
+  --shadow-my-sheet: var(--my-shadow-sheet);
+}
+
+/* Root of every Mayap screen. */
+.mayap {
+  background: var(--my-ground);
+  color: var(--my-ink);
+  font-family: var(--font-atkinson), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.mayap h1,
+.mayap h2,
+.mayap h3 {
+  font-family: var(--font-gabarito), system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+/* The old global styles give every field a dark fill; Mayap fields sit on the card colour. */
+.mayap input,
+.mayap select,
+.mayap textarea {
+  color-scheme: light dark;
+  background-color: var(--my-card);
+  color: var(--my-ink);
+  box-shadow: none;
+}
+
+.mayap :focus-visible {
+  outline: 3px solid var(--my-brand);
+  outline-offset: 2px;
+}
+
+/* Phones get the bottom tab bar: keep page content clear of it and of the home indicator. */
+.mayap-tabbar-space {
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .mayap-tabbar-space {
+    padding-bottom: 0;
+  }
+}

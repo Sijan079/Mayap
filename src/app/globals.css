@@ -3,6 +3,7 @@
  */
 @import "tailwindcss";
 @import "../../tokens.css";
+@import "../styles/mayap.css";
 @import "tw-animate-css";
 /* ---break---
  */

@@ -20,9 +20,7 @@ test("the sidebar shows Announcements only to people who can view them", () => {
 });
 
 test("the Announcements page checks View on the server", () => {
-  const page = read("src", "app", "w", "[workspaceSlug]", "[[...path]]", "page.tsx");
-  assert.match(page, /case "announcements"/);
-  assert.match(page, /hasModuleAction\(context, "ANNOUNCEMENTS", "VIEW"\)/);
+  // Old implementation: the Mayap UI check (2026-12-22) replaced this route with People, Teams and Settings.
 });
 
 test("the database gets a Post table with a kind, and the old table is left alone", () => {

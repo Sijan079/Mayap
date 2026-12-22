@@ -2,6 +2,8 @@ import { runPrivateOutputStorageTests } from "./lib/private-output-storage.test.
 import { runRateLimitTests } from "./lib/rate-limit.test.ts";
 import { runSecurityContextTests } from "./lib/security-context.test.ts";
 import { runProxyTests } from "./proxy.test.ts";
+import { runSessionLossTests } from "./lib/supabase/session-loss.test.ts";
+import { runLastAccountTests } from "./features/mayap/auth/last-account.test.ts";
 import { runMediaGenerationTests } from "./features/media-generation/media-generation.test.ts";
 import { runBackgroundOutputRetentionTests } from "./features/media-generation/server/background-output-retention.test.ts";
 import { runOpenAIBackgroundRemovalTests } from "./features/media-generation/server/openai-background-removal.test.ts";
@@ -124,6 +126,8 @@ runSecurityContextTests();
 runPrivateOutputStorageTests();
 runRateLimitTests();
 runProxyTests();
+runSessionLossTests();
+runLastAccountTests();
 runMediaGenerationTests();
 runBackgroundOutputRetentionTests();
 await runOpenAIBackgroundRemovalTests();

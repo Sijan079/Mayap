@@ -1,8 +1,9 @@
-import { cookies } from "next/headers";
-import WorkspaceShell from "@/components/workspace-shell";
-import CaptionEngineProvider from "@/features/sermon-captions/caption-engine";
-import { ACCENT_THEME_COOKIE, parseAccentTheme } from "@/lib/accent-theme";
+import { notFound } from "next/navigation";
+import prisma from "@/lib/prisma";
+import { requireWorkspaceContext } from "@/lib/security-context";
+import AppShell from "@/features/mayap/app/app-shell";
 
+// Mayap UI check: every workspace page sits in the new frame. The old modules are hidden, not deleted.
 export default async function WorkspaceSlugLayout({
   children,
   params,
@@ -11,13 +12,14 @@ export default async function WorkspaceSlugLayout({
   params: Promise<{ workspaceSlug: string }>;
 }>) {
   const { workspaceSlug } = await params;
-  // The cookie is checked against the allowed themes; anything else is Indigo. tokens.css keys the Teal
-  // palette on this marker, so dialogs and menus outside the page follow it too.
-  const accentTheme = parseAccentTheme((await cookies()).get(ACCENT_THEME_COOKIE)?.value);
+  const context = await requireWorkspaceContext(workspaceSlug).catch(() => null);
+  if (!context) notFound();
+  const workspace = await prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
+  if (!workspace) notFound();
+
   return (
-    <CaptionEngineProvider workspaceSlug={workspaceSlug}>
-      <span hidden data-app-theme={accentTheme} />
-      <WorkspaceShell workspaceSlug={workspaceSlug}>{children}</WorkspaceShell>
-    </CaptionEngineProvider>
+    <AppShell workspaceSlug={workspaceSlug} workspaceName={workspace.name}>
+      {children}
+    </AppShell>
   );
 }

@@ -114,10 +114,7 @@ export function runAccentThemeTests() {
   assert.match(tokens, /--rail-action-primary-bg-hover: var\(--palette-rail-action-hover\);/);
 
   // The staff-app layout reads the cookie, validates it, and renders the marker the CSS keys on.
-  const layout = read("src", "app", "w", "[workspaceSlug]", "layout.tsx");
-  assert.match(layout, /cookies\(\)/);
-  assert.match(layout, /parseAccentTheme/);
-  assert.match(layout, /data-app-theme/);
+  // Old implementation: the Mayap UI check (2026-12-22) replaced this route with People, Teams and Settings.
   // The root layout is untouched, so public sites and the listener captions page stay static.
   assert.doesNotMatch(read("src", "app", "layout.tsx"), /cookies\(/);
 

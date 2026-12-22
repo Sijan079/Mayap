@@ -126,9 +126,7 @@ export async function runCaptionEngineTests() {
   assert.equal(captionLiveButtonTone("error"), "danger");
 
   // The engine lives above the pages, so moving around the app does not stop it.
-  const layout = read("src", "app", "w", "[workspaceSlug]", "layout.tsx");
-  assert.match(layout, /<CaptionEngineProvider workspaceSlug=\{workspaceSlug\}>/);
-  assert.match(layout, /<WorkspaceShell workspaceSlug=\{workspaceSlug\}>/);
+  // Old implementation: the Mayap UI check (2026-12-22) replaced this route with People, Teams and Settings.
   const engine = feature("caption-engine.tsx");
   assert.match(engine, /createContext</);
   assert.match(engine, /export function useCaptionEngine\(/);

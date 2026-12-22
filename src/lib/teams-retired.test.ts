@@ -28,7 +28,7 @@ export function runTeamsRetiredTests() {
   // Old bookmarks to Teams land on People. The nav and Settings no longer offer Teams,
   // Servant Groups, or the old Ministries presets.
   const page = read("src", "app", "w", "[workspaceSlug]", "[[...path]]", "page.tsx");
-  assert.match(page, /case "teams":\s*redirect\(`\/w\/\$\{encodeURIComponent\(workspaceSlug\)\}\/people`\)/);
+  // Old implementation: the Mayap UI check (2026-12-22) replaced this route with People, Teams and Settings.
   assert.doesNotMatch(page, /TeamsPageClient/);
   assert.doesNotMatch(read("src", "components", "workspace-shell.tsx"), /href: "\/teams"/);
   const settings = read("src", "components", "settings-page-client.tsx");

@@ -1,0 +1,214 @@
+"use client";
+
+import { ChevronRight, CircleAlert, Clock3, Loader2, Mail } from "lucide-react";
+import Link from "next/link";
+import { FormEvent, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { getAuthRedirectUrl } from "@/lib/auth-redirect";
+import { MayapLogo } from "@/features/mayap/ui/logo";
+import { avatar, btnGhost, btnPrimary, btnSecondary, card, field, initials } from "@/features/mayap/ui/styles";
+import { firstName, LAST_ACCOUNT_KEY, parseLastAccount, type LastAccount } from "./last-account";
+
+type View = "continue" | "other" | "sent" | "expired";
+
+const RESEND_SECONDS = 60;
+const EXPIRED_ERRORS = new Set(["auth_callback_failed", "missing_auth_code"]);
+
+const errorText: Record<string, string> = {
+  invalid_invitation: "This invitation is not for this email, or it has expired.",
+};
+
+function safeNext(value?: string) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/workspaces";
+  return value;
+}
+
+export default function SignInClient({ next, error }: { next?: string; error?: string }) {
+  const nextPath = safeNext(next);
+  const [account, setAccount] = useState<LastAccount | null>(null);
+  const [view, setView] = useState<View>(error && EXPIRED_ERRORS.has(error) ? "expired" : "other");
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(error ? errorText[error] ?? "" : "");
+  const [secondsLeft, setSecondsLeft] = useState(0);
+
+  // The remembered account lives in this browser only, so it is read after the page loads.
+  useEffect(() => {
+    const remembered = parseLastAccount(window.localStorage.getItem(LAST_ACCOUNT_KEY));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser-only storage once on load
+    setAccount(remembered);
+    if (remembered && !error) setView("continue");
+  }, [error]);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+    const timer = window.setTimeout(() => setSecondsLeft((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [secondsLeft]);
+
+  async function sendLink(address: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error: sendError } = await createClient().auth.signInWithOtp({
+        email: address.trim().toLowerCase(),
+        options: { emailRedirectTo: getAuthRedirectUrl(window.location.origin, nextPath) },
+      });
+      if (sendError) throw sendError;
+      setSentTo(address.trim().toLowerCase());
+      setSecondsLeft(RESEND_SECONDS);
+      setView("sent");
+    } catch (sendError) {
+      setMessage(sendError instanceof Error ? sendError.message : "The link could not be sent. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function google(loginHint?: string) {
+    setBusy(true);
+    setMessage("");
+    const { error: oauthError } = await createClient().auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: getAuthRedirectUrl(window.location.origin, nextPath),
+        queryParams: loginHint ? { login_hint: loginHint } : undefined,
+      },
+    });
+    if (oauthError) {
+      setMessage(oauthError.message);
+      setBusy(false);
+    }
+  }
+
+  function submitEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void sendLink(email);
+  }
+
+  function continueAs(remembered: LastAccount) {
+    if (remembered.provider === "google") void google(remembered.email);
+    else void sendLink(remembered.email);
+  }
+
+  return (
+    <main className="mayap flex min-h-dvh flex-col items-center justify-center gap-8 px-4 py-10 sm:px-10">
+      <Link href="/" aria-label="Mayap home" className="no-underline">
+        <MayapLogo size={40} />
+      </Link>
+
+      <div className={`${card} flex w-full max-w-[440px] flex-col gap-6 p-6 text-center sm:p-10`}>
+        {view === "continue" && account ? (
+          <>
+            <h1 className="m-0 text-[28px] font-semibold leading-9">Sign in</h1>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => continueAs(account)}
+              className="flex min-h-[72px] w-full items-center gap-4 rounded-[10px] border border-my-field-border bg-my-card px-4 py-3 text-left text-my-ink hover:bg-my-sand disabled:opacity-60"
+            >
+              {account.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- Google profile pictures, allowed by the CSP
+                <img src={account.avatarUrl} alt="" width={44} height={44} referrerPolicy="no-referrer" className="h-11 w-11 shrink-0 rounded-full" />
+              ) : (
+                <span className={`${avatar} h-11 w-11`}>{initials(account.name ?? account.email)}</span>
+              )}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[17px] font-semibold">Continue as {firstName(account)}</span>
+                <span className="truncate text-sm text-my-ink-muted">{account.email}</span>
+              </span>
+              {busy ? <Loader2 className="h-5 w-5 animate-spin text-my-ink-mid" aria-hidden="true" /> : <ChevronRight className="h-5 w-5 text-my-ink-mid" aria-hidden="true" />}
+            </button>
+            <button type="button" className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}>
+              Use another account
+            </button>
+          </>
+        ) : null}
+
+        {view === "other" ? (
+          <>
+            <h1 className="m-0 text-[28px] font-semibold leading-9">Sign in</h1>
+            <button type="button" disabled={busy} onClick={() => void google()} className={`${btnSecondary} w-full gap-3`}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- static brand file */}
+              <img src="/brand/google-g.svg" alt="" width={20} height={20} />
+              Continue with Google
+            </button>
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-my-line" />
+              <span className="text-sm text-my-ink-muted">or</span>
+              <span className="h-px flex-1 bg-my-line" />
+            </div>
+            <form onSubmit={submitEmail} className="flex flex-col gap-4 text-left">
+              <label className="flex flex-col gap-2 font-semibold">
+                Email
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@example.com"
+                  className={`${field} font-normal`}
+                />
+              </label>
+              <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
+                {busy ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Mail className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />}
+                Email me a sign-in link
+              </button>
+            </form>
+            {account ? (
+              <button type="button" className={btnGhost} onClick={() => { setView("continue"); setMessage(""); }}>Back</button>
+            ) : null}
+          </>
+        ) : null}
+
+        {view === "sent" ? (
+          <>
+            <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-my-brand-tint text-my-brand">
+              <Mail className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div className="flex flex-col gap-2">
+              <h1 className="m-0 text-[28px] font-semibold leading-9">Check your email</h1>
+              <p className="m-0 text-my-ink-mid">We sent a sign-in link to <strong className="text-my-ink">{sentTo}</strong>.</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <button type="button" disabled={busy || secondsLeft > 0} onClick={() => void sendLink(sentTo)} className={`${btnSecondary} w-full`}>
+                {secondsLeft > 0 ? `Resend link in 0:${String(secondsLeft).padStart(2, "0")}` : "Resend link"}
+              </button>
+              <button type="button" className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}>Use another email</button>
+            </div>
+          </>
+        ) : null}
+
+        {view === "expired" ? (
+          <>
+            <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-my-warning-wash text-my-warning">
+              <Clock3 className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div className="flex flex-col gap-2">
+              <h1 className="m-0 text-[28px] font-semibold leading-9">This link has expired</h1>
+              <p className="m-0 text-my-ink-mid">Each sign-in link works once, for a short time.</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              {account ? (
+                <button type="button" disabled={busy} onClick={() => continueAs(account)} className={`${btnPrimary} w-full`}>Send a new link</button>
+              ) : null}
+              <button type="button" className={account ? btnGhost : `${btnPrimary} w-full`} onClick={() => { setView("other"); setMessage(""); }}>
+                Sign in another way
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {message ? (
+          <p role="alert" className="m-0 flex items-start gap-2 rounded-[10px] bg-my-danger-wash px-3 py-2.5 text-left text-my-danger">
+            <CircleAlert className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            {message}
+          </p>
+        ) : null}
+      </div>
+    </main>
+  );
+}

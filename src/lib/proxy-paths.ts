@@ -9,6 +9,11 @@ const PUBLIC_PATH_PREFIXES = [
   "/captions/live",
   "/c",
   "/api/captions/live",
+  // Install files and brand images: fetched without cookies by phones and the sign-in page.
+  "/manifest.webmanifest",
+  "/icon.png",
+  "/icons",
+  "/brand",
 ];
 
 export function isPublicPathForProxy(pathname: string) {

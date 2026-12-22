@@ -313,6 +313,35 @@ npm run provision:workspace -- --name "Example Church" --slug example --owner-em
 See [Architecture](docs/core/Architecture.md) for the tenancy boundary and
 [Access and privacy](docs/core/Access-and-Privacy.md) for roles and grants.
 
+### Mayap UI check (branch `mayap-ui-check`)
+
+The landing page, sign-in, Workspaces and the app frame use the Mayap trial
+design (`src/styles/mayap.css`, `src/features/mayap/`). Sign-in is real.
+People, Teams and Settings show sample data and save nothing. The old modules
+are hidden from `/w/{workspaceSlug}`; their code and data are kept. See
+`docs/changes/20261222-mayap-ui-check.md`.
+
+**Install on a phone.** A phone can only install the app from an `https`
+address, not from `localhost`. Use a Vercel preview of the branch:
+
+1. In Supabase, Authentication → URL Configuration, add the preview address
+   (for example `https://*-<team>.vercel.app/**`) to the Redirect URLs.
+2. In Vercel, check that the Preview environment has the Supabase variables and
+   that Deployment Protection does not put a Vercel login in front of the
+   preview.
+3. Open the preview on the phone and sign in. Google is the better test: the
+   built-in Supabase email sender allows only a few emails an hour.
+4. Android (Chrome): menu → Add to Home screen → Install. iPhone (Safari):
+   Share → Add to Home Screen.
+5. Open Mayap from the home screen. On iPhone the installed app keeps its own
+   storage, so sign in once more inside it.
+
+**Sign-out logging.** When a request carries a Supabase session cookie that no
+longer works, the proxy logs one `auth.session_lost` line with the reason Supabase
+gave (for example `refresh_token_already_used`). Look for it in the `npm run dev`
+window or in Vercel's runtime logs. Supabase keeps its own record under Logs →
+Auth.
+
 ## Commands
 
 ```powershell
