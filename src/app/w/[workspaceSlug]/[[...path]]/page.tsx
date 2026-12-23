@@ -4,7 +4,7 @@ import { requireWorkspaceContext } from "@/lib/security-context";
 import PeopleScreen from "@/features/mayap/app/people-screen";
 import TeamsScreen from "@/features/mayap/app/teams-screen";
 import SettingsScreen from "@/features/mayap/app/settings-screen";
-import { requireMayapPeopleView } from "@/features/mayap/people/people-access";
+import { loadPeoplePermissions, requireMayapPeopleView } from "@/features/mayap/people/people-access";
 import { listPeople, listTeams } from "@/features/mayap/people/people-queries";
 import { DEFAULT_PAGE_SIZE } from "@/features/mayap/people/people-view";
 
@@ -28,10 +28,10 @@ export default async function WorkspacePathPage({ params }: PageProps) {
       const people = await requireMayapPeopleView(workspaceSlug).catch(() => null);
       if (!people) notFound();
       const [list, teams] = await Promise.all([
-        listPeople(people, { search: "", teamId: "", page: 1, pageSize: DEFAULT_PAGE_SIZE }),
+        listPeople(people, { search: "", teamId: "", archived: false, page: 1, pageSize: DEFAULT_PAGE_SIZE }),
         listTeams(people),
       ]);
-      return <PeopleScreen workspaceSlug={workspaceSlug} initial={list} teams={teams.teams} />;
+      return <PeopleScreen workspaceSlug={workspaceSlug} initial={{ ...list, ...(await loadPeoplePermissions(people)) }} teams={teams.teams} />;
     }
     case "teams": {
       const people = await requireMayapPeopleView(workspaceSlug).catch(() => null);

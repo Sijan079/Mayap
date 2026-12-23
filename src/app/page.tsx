@@ -1,23 +1,18 @@
 import Link from "next/link";
+import Showcase from "@/features/mayap/landing/showcase";
 import HeroVideo from "@/features/mayap/ui/hero-video";
 import { MayapMark } from "@/features/mayap/ui/logo";
-import { btnPrimary, btnSecondary } from "@/features/mayap/ui/styles";
+import { btnGhost, btnPrimary, btnSecondary } from "@/features/mayap/ui/styles";
 
 const REQUEST_HREF = "/workspaces?request=1";
 
-const reasons = [
-  { n: "1", title: "Everything in one place", text: "Records were scattered across chats, notebooks and spreadsheets. Mayap gives each ministry one list, so nobody has to hunt for it." },
-  { n: "2", title: "Always up to date", text: "Lists go stale when they are hard to change. In Mayap a name, number or team is a quick edit, so everyone sees the latest." },
-  { n: "3", title: "Clear who cares", text: "Every ministry shows who leads it and who to ask, so a person who needs follow-up never falls through the cracks." },
-];
-
 export default function Home() {
   return (
-    <main className="mayap min-h-screen">
+    <main className="mayap min-h-dvh">
       <header className="border-b border-my-line">
         <div className="mx-auto flex min-h-20 max-w-[1120px] items-center justify-end gap-3 px-6">
-          <Link href={REQUEST_HREF} className={`${btnSecondary} font-bold`}>Request a workspace</Link>
-          <Link href="/login" className={`${btnPrimary} font-bold`}>Sign in</Link>
+          <Link href="/login" className={`${btnGhost} px-3 font-bold`}>Sign in</Link>
+          <Link href={REQUEST_HREF} className={`${btnPrimary} font-bold`}>Request a workspace</Link>
         </div>
       </header>
 
@@ -36,18 +31,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto flex max-w-[1120px] flex-col gap-10 px-6 pb-10 pt-[clamp(56px,12vw,88px)]">
-        <h2 className="m-0 text-[clamp(30px,8vw,44px)] font-bold leading-[1.18] tracking-[-0.02em]">Why we built Mayap</h2>
-        <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
-          {reasons.map((reason) => (
-            <div key={reason.n} className="flex flex-col gap-3.5 rounded-[20px] border border-my-line bg-my-card p-[clamp(24px,6vw,32px)]">
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-my-marigold font-my-display text-2xl font-bold text-my-on-marigold">{reason.n}</span>
-              <h3 className="m-0 text-[26px] font-bold leading-8">{reason.title}</h3>
-              <p className="m-0 text-lg leading-7 text-my-ink-mid">{reason.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <Showcase />
 
       <section className="relative overflow-hidden bg-my-hero bg-cover bg-center text-my-hero-ink" style={{ backgroundImage: "url(/brand/psalm.jpg)" }}>
         <div aria-hidden="true" className="absolute inset-0 bg-my-hero opacity-60" />

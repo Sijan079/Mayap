@@ -1,5 +1,6 @@
 import { hasModuleAction } from "@/lib/event-access";
 import { requireWorkspaceContext, WorkspaceAuthorizationError } from "@/lib/security-context";
+import type { WorkspaceContext } from "@/lib/workspace-auth";
 import { canPerformPeopleAction } from "@/features/people/people-access-rules";
 
 // Every People and Teams read goes through here: an active member of this workspace with the People view grant.
@@ -17,4 +18,30 @@ export function workspaceSlugFromRequest(request: Request) {
   const slug = request.headers.get("x-worship-workspace-slug")?.trim();
   if (!slug) throw new WorkspaceAuthorizationError(400, "Workspace scope is required.");
   return slug;
+}
+
+export type PeoplePermissionsView = { canCreate: boolean; canEdit: boolean };
+
+async function loadGrants(context: WorkspaceContext) {
+  const [VIEW, CREATE, EDIT] = await Promise.all([
+    hasModuleAction(context, "PEOPLE", "VIEW"),
+    hasModuleAction(context, "PEOPLE", "CREATE"),
+    hasModuleAction(context, "PEOPLE", "EDIT"),
+  ]);
+  return { VIEW, CREATE, EDIT };
+}
+
+// Changing the directory: the grant for this action, checked inside the route. Edit includes archive and restore.
+export async function requireMayapPeopleAction(workspaceSlug: string, action: "CREATE" | "EDIT") {
+  const context = await requireWorkspaceContext(workspaceSlug);
+  if (!canPerformPeopleAction(context.role, action, await loadGrants(context))) {
+    throw new WorkspaceAuthorizationError(403, "You do not have permission to change People.");
+  }
+  return context;
+}
+
+// For the screen only: which buttons to show. The routes still check every time.
+export async function loadPeoplePermissions(context: WorkspaceContext): Promise<PeoplePermissionsView> {
+  const grants = await loadGrants(context);
+  return { canCreate: canPerformPeopleAction(context.role, "CREATE", grants), canEdit: canPerformPeopleAction(context.role, "EDIT", grants) };
 }

@@ -28,8 +28,10 @@ export function runMayapPeopleTests() {
   assert.equal(statusLabel("ARCHIVED"), "Archived");
 
   // List parameters are clamped, never trusted.
-  assert.deepEqual(parseListParams(new URLSearchParams("")), { search: "", teamId: "", page: 1, pageSize: 25 });
-  assert.deepEqual(parseListParams(new URLSearchParams("search=%20Ana%20&teamId=t1&page=3&pageSize=10")), { search: "Ana", teamId: "t1", page: 3, pageSize: 10 });
+  assert.deepEqual(parseListParams(new URLSearchParams("")), { search: "", teamId: "", archived: false, page: 1, pageSize: 25 });
+  assert.deepEqual(parseListParams(new URLSearchParams("search=%20Ana%20&teamId=t1&page=3&pageSize=10")), { search: "Ana", teamId: "t1", archived: false, page: 3, pageSize: 10 });
+  assert.equal(parseListParams(new URLSearchParams("archived=1")).archived, true);
+  assert.equal(parseListParams(new URLSearchParams("archived=yes")).archived, false);
   assert.equal(parseListParams(new URLSearchParams("page=-4")).page, 1);
   assert.equal(parseListParams(new URLSearchParams("page=abc")).page, 1);
   assert.equal(parseListParams(new URLSearchParams("pageSize=5000")).pageSize, 100);
@@ -50,7 +52,9 @@ export function runMayapPeopleTests() {
     const text = source(...segments);
     assert.match(text, /requireMayapPeopleView\(workspaceSlugFromRequest\(request\)\)/, segments.join("/"));
     assert.doesNotMatch(text, /getActiveWorkspaceId/, segments.join("/"));
-    assert.doesNotMatch(text, /export async function (POST|PUT|PATCH|DELETE)/, segments.join("/"));
+    // Only the teams route is read-only for now. The people routes also write; person-input.test.ts covers those.
+    if (segments.includes("teams")) assert.doesNotMatch(text, /export async function (POST|PUT|PATCH|DELETE)/, segments.join("/"));
+    assert.doesNotMatch(text, /export async function (PUT|DELETE)/, segments.join("/"));
   }
   const queries = source("features", "mayap", "people", "people-queries.ts");
   assert.match(queries, /workspaceId: context\.workspaceId/);

@@ -4,7 +4,7 @@ export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
 export const MAX_SEARCH_LENGTH = 80;
 
-export type ListParams = { search: string; teamId: string; page: number; pageSize: number };
+export type ListParams = { search: string; teamId: string; archived: boolean; page: number; pageSize: number };
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -47,6 +47,7 @@ export function parseListParams(params: URLSearchParams): ListParams {
   return {
     search: (params.get("search") ?? "").trim().slice(0, MAX_SEARCH_LENGTH),
     teamId: (params.get("teamId") ?? "").trim().slice(0, 64),
+    archived: params.get("archived") === "1",
     page: positiveInt(params.get("page"), 1),
     pageSize: Math.min(positiveInt(params.get("pageSize"), DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE),
   };

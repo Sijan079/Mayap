@@ -151,3 +151,9 @@ body:has(.mayap) {
     padding-bottom: 0;
   }
 }
+
+/* Landing page: the bar under the reason that is showing. */
+@keyframes landing-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
