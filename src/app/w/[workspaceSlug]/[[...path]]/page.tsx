@@ -4,12 +4,15 @@ import { requireWorkspaceContext } from "@/lib/security-context";
 import PeopleScreen from "@/features/mayap/app/people-screen";
 import TeamsScreen from "@/features/mayap/app/teams-screen";
 import SettingsScreen from "@/features/mayap/app/settings-screen";
+import { requireMayapPeopleView } from "@/features/mayap/people/people-access";
+import { listPeople, listTeams } from "@/features/mayap/people/people-queries";
+import { DEFAULT_PAGE_SIZE } from "@/features/mayap/people/people-view";
 
 type PageProps = {
   params: Promise<{ workspaceSlug: string; path?: string[] }>;
 };
 
-// Mayap UI check: People, Teams and Settings with sample data. The old modules (Services, Songs,
+// People and Teams read the database (read-only for now); Settings still shows sample members. The old modules (Services, Songs,
 // Media Tools, Events, Announcements, Site, Captions) are hidden here; their code and data are kept.
 export default async function WorkspacePathPage({ params }: PageProps) {
   const { workspaceSlug, path = [] } = await params;
@@ -21,10 +24,20 @@ export default async function WorkspacePathPage({ params }: PageProps) {
     case "":
     case "dashboard":
       redirect(`/w/${encodeURIComponent(workspaceSlug)}/people`);
-    case "people":
-      return <PeopleScreen />;
-    case "teams":
-      return <TeamsScreen />;
+    case "people": {
+      const people = await requireMayapPeopleView(workspaceSlug).catch(() => null);
+      if (!people) notFound();
+      const [list, teams] = await Promise.all([
+        listPeople(people, { search: "", teamId: "", page: 1, pageSize: DEFAULT_PAGE_SIZE }),
+        listTeams(people),
+      ]);
+      return <PeopleScreen workspaceSlug={workspaceSlug} initial={list} teams={teams.teams} />;
+    }
+    case "teams": {
+      const people = await requireMayapPeopleView(workspaceSlug).catch(() => null);
+      if (!people) notFound();
+      return <TeamsScreen result={await listTeams(people)} />;
+    }
     case "settings": {
       const workspace = await prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
       return <SettingsScreen workspaceName={workspace?.name ?? ""} />;
