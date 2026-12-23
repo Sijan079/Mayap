@@ -40,7 +40,7 @@ export default async function WorkspacePathPage({ params }: PageProps) {
     }
     case "settings": {
       const workspace = await prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
-      return <SettingsScreen workspaceName={workspace?.name ?? ""} />;
+      return <SettingsScreen workspaceSlug={workspaceSlug} workspaceName={workspace?.name ?? ""} />;
     }
     default:
       notFound();

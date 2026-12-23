@@ -170,7 +170,7 @@ function RequestWorkspaceDialog({ onClose }: { onClose: () => void }) {
             </div>
             <div className="flex flex-col gap-3">
               {error ? <span role="alert" className="text-sm font-semibold text-my-danger">{error}</span> : <span className="text-sm text-my-ink-muted">An admin approves new workspaces.</span>}
-              <div className="flex justify-between gap-3">
+              <div className="flex justify-end gap-3">
                 <button type="button" onClick={onClose} className={btnSecondary}>
                   <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
                   Cancel

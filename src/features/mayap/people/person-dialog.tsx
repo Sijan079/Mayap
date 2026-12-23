@@ -1,9 +1,10 @@
 "use client";
 
-import { Loader2, Save, X } from "lucide-react";
+import { Loader2, Plus, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { btnPrimary, btnSecondary, field } from "@/features/mayap/ui/styles";
-import type { PersonDetailRecord, TeamRecord } from "./people-types";
+import { btnGhost, btnPrimary, btnSecondary, field } from "@/features/mayap/ui/styles";
+import FieldEditor, { fieldsUrl } from "./field-editor";
+import type { PersonDetailRecord, PersonFieldRecord, TeamRecord } from "./people-types";
 
 type Form = {
   firstName: string;
@@ -17,9 +18,10 @@ type Form = {
   baptismStatus: string;
   baptismDate: string;
   ministryIds: string[];
+  custom: Record<string, string>;
 };
 
-const EMPTY: Form = { firstName: "", lastName: "", status: "REGULAR", phone: "", email: "", notes: "", birthdate: "", gender: "", baptismStatus: "UNKNOWN", baptismDate: "", ministryIds: [] };
+const EMPTY: Form = { firstName: "", lastName: "", status: "REGULAR", phone: "", email: "", notes: "", birthdate: "", gender: "", baptismStatus: "UNKNOWN", baptismDate: "", ministryIds: [], custom: {} };
 const STATUSES: [string, string][] = [["VISITOR", "Visitor"], ["REGULAR", "Regular"], ["MEMBER", "Member"], ["INACTIVE", "Inactive"]];
 const BAPTISM: [string, string][] = [["UNKNOWN", "Not sure"], ["BAPTIZED", "Baptized"], ["NOT_BAPTIZED", "Not baptized"]];
 
@@ -29,7 +31,27 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
   const [loaded, setLoaded] = useState(!personId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [fields, setFields] = useState<PersonFieldRecord[]>([]);
+  const [canAddFields, setCanAddFields] = useState(false);
+  const [addingField, setAddingField] = useState(false);
   const base = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/people`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(fieldsUrl(workspaceSlug), { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("load failed");
+        return response.json() as Promise<{ fields: PersonFieldRecord[]; canManage: boolean }>;
+      })
+      .then((body) => {
+        setFields(body.fields);
+        setCanAddFields(body.canManage);
+      })
+      .catch((failure: Error) => {
+        if (failure.name !== "AbortError") setError("Could not load the extra fields.");
+      });
+    return () => controller.abort();
+  }, [workspaceSlug]);
 
   useEffect(() => {
     if (!personId) return;
@@ -52,6 +74,7 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
           baptismStatus: person.baptismStatus,
           baptismDate: person.baptismDate,
           ministryIds: person.teamIds,
+          custom: Object.fromEntries(person.fields.map((entry) => [entry.id, entry.value])),
         });
         setLoaded(true);
       })
@@ -63,6 +86,8 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
 
   const set = (key: keyof Form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const toggleTeam = (id: string) => setForm((current) => ({ ...current, ministryIds: current.ministryIds.includes(id) ? current.ministryIds.filter((value) => value !== id) : [...current.ministryIds, id] }));
+
+  const setCustom = (id: string, value: string) => setForm((current) => ({ ...current, custom: { ...current.custom, [id]: value } }));
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -135,6 +160,32 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
                   </div>
                 </fieldset>
               ) : null}
+              {fields.length || canAddFields ? (
+                <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 border-t border-my-line p-0 pt-4">
+                  <legend className="p-0 pr-2 font-semibold text-my-ink-mid">More details</legend>
+                  {fields.length ? (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {fields.map((item) => (
+                        <label key={item.id} className="flex min-w-0 flex-col gap-2 font-semibold">
+                          {item.name}
+                          {item.type === "YES_NO" ? (
+                            <select value={form.custom[item.id] ?? ""} onChange={(event) => setCustom(item.id, event.target.value)} className={`${field} font-normal`}>
+                              <option value="">Not set</option><option value="yes">Yes</option><option value="no">No</option>
+                            </select>
+                          ) : (
+                            <input type={item.type === "DATE" ? "date" : "text"} inputMode={item.type === "NUMBER" ? "decimal" : undefined} maxLength={2000} value={form.custom[item.id] ?? ""} onChange={(event) => setCustom(item.id, event.target.value)} className={`${field} font-normal`} />
+                          )}
+                        </label>
+                      ))}
+                    </div>
+                  ) : null}
+                  {addingField ? (
+                    <FieldEditor workspaceSlug={workspaceSlug} onCancel={() => setAddingField(false)} onSaved={(added) => { setFields((current) => [...current, added]); setAddingField(false); }} />
+                  ) : canAddFields ? (
+                    <button type="button" onClick={() => setAddingField(true)} className={`${btnGhost} self-start px-3`}><Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />Add field</button>
+                  ) : null}
+                </fieldset>
+              ) : null}
               <label className="flex flex-col gap-2 font-semibold">Notes<textarea rows={3} maxLength={2000} value={form.notes} onChange={set("notes")} className={`${field} py-3 font-normal`} /></label>
             </div>
           ) : error ? null : (
@@ -143,7 +194,7 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
             </div>
           )}
           {error ? <span role="alert" className="text-sm font-semibold text-my-danger">{error}</span> : null}
-          <div className="flex justify-between gap-3">
+          <div className="flex justify-end gap-3">
             <button type="button" onClick={onClose} className={btnSecondary}><X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />Cancel</button>
             <button type="submit" disabled={saving || !loaded} className={btnPrimary}>
               {saving ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Save className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />}

@@ -12,9 +12,9 @@ export default function TeamsScreen({ result }: { result: TeamsResult }) {
         <h1 className="m-0 flex shrink-0 items-baseline gap-2 whitespace-nowrap text-[28px] font-bold leading-[34px]">
           Teams <span className="font-my-sans text-lg font-semibold text-my-ink-muted">{teams.length}</span>
         </h1>
-        <button type="button" disabled className={`${btnPrimary} shrink-0 whitespace-nowrap @max-[639px]:w-12 @max-[639px]:px-0`} aria-label="Add team">
+        <button type="button" disabled className={`${btnPrimary} shrink-0 whitespace-nowrap max-sm:w-12 max-sm:px-0`} aria-label="Add team">
           <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
-          <span className="@max-[639px]:sr-only">Add team</span>
+          <span className="max-sm:hidden">Add team</span>
         </button>
       </div>
 

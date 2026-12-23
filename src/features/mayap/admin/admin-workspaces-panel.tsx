@@ -166,7 +166,7 @@ function DeleteDialog({ row, onClose, onDeleted }: { row: AdminWorkspaceRow; onC
             </label>
             {error ? <span role="alert" className="text-sm font-semibold text-my-danger">{error}</span> : null}
           </div>
-          <div className="flex justify-between gap-3">
+          <div className="flex justify-end gap-3">
             <button type="button" onClick={onClose} className={btnSecondary}>
               <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
               Cancel

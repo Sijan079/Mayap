@@ -40,6 +40,13 @@ export async function requireMayapPeopleAction(workspaceSlug: string, action: "C
   return context;
 }
 
+// Adding, renaming or archiving a field changes everyone's form, so it is for Owners and Admins.
+export async function requireFieldManager(workspaceSlug: string) {
+  const context = await requireMayapPeopleView(workspaceSlug);
+  if (context.role !== "OWNER" && context.role !== "ADMIN") throw new WorkspaceAuthorizationError(403, "Only an Owner or Admin can change fields.");
+  return context;
+}
+
 // For the screen only: which buttons to show. The routes still check every time.
 export async function loadPeoplePermissions(context: WorkspaceContext): Promise<PeoplePermissionsView> {
   const grants = await loadGrants(context);

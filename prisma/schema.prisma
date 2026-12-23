@@ -253,6 +253,7 @@ model Workspace {
   users     User[] @relation("WorkspaceUsers")
   memberships WorkspaceMembership[]
   workspaceRequests WorkspaceRequest[]
+  personFields PersonField[]
   invitations WorkspaceInvitation[]
   papInboxScreenshots PapInboxScreenshot[]
   songs     Song[]
@@ -825,6 +826,43 @@ model GeneratedOutput {
     @@index([workspaceId, createdAt])
   }
 
+enum PersonFieldType {
+  TEXT
+  NUMBER
+  DATE
+  YES_NO
+}
+
+// A field a workspace adds to its people. Archived, never deleted.
+model PersonField {
+  id              String          @id @default(uuid())
+  workspaceId     String
+  name            String
+  nameKey         String
+  type            PersonFieldType
+  adminOnly       Boolean         @default(false)
+  archivedAt      DateTime?
+  createdByUserId String?
+  createdAt       DateTime        @default(now())
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  values    PersonFieldValue[]
+
+  @@unique([workspaceId, nameKey])
+}
+
+model PersonFieldValue {
+  personId String
+  fieldId  String
+  value    String
+
+  person Person      @relation(fields: [personId], references: [id], onDelete: Cascade)
+  field  PersonField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@id([personId, fieldId])
+  @@index([fieldId])
+}
+
 model Person {
   id              String        @id @default(uuid())
   workspaceId     String
@@ -848,6 +886,7 @@ model Person {
   ledMinistries   Ministry[]    @relation("MinistryLeader")
   serviceAssignments ServiceServantAssignment[]
   blockPeople     BlockPerson[]
+  fieldValues     PersonFieldValue[]
 
   @@index([workspaceId, status, lastName, firstName])
 }

@@ -1,12 +1,13 @@
 import { Check, UserPlus } from "lucide-react";
 import { avatar, btnPrimary, btnSecondary, card, chipRole, field, initials } from "@/features/mayap/ui/styles";
 import { sampleMembers } from "./sample-data";
+import SettingsFields from "./settings-fields";
 
 // UI only: the workspace name is real, members are sample data. Nothing saves yet.
 
 const roleLabel = { OWNER: "Owner", ADMIN: "Admin", MEMBER: "Member" } as const;
 
-export default function SettingsScreen({ workspaceName }: { workspaceName: string }) {
+export default function SettingsScreen({ workspaceSlug, workspaceName }: { workspaceSlug: string; workspaceName: string }) {
   return (
     <main className="mx-auto flex max-w-[880px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
       <h1 className="m-0 text-[28px] font-bold leading-[34px]">Settings</h1>
@@ -17,8 +18,8 @@ export default function SettingsScreen({ workspaceName }: { workspaceName: strin
           Workspace name
           <input type="text" defaultValue={workspaceName} className={`${field} font-normal`} />
         </label>
-        <button type="button" disabled className={`${btnPrimary} self-end`}>
-          <Check className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />Save
+        <button type="button" disabled aria-label="Save" className={`${btnPrimary} self-end max-sm:w-12 max-sm:px-0`}>
+          <Check className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" /><span className="max-sm:hidden">Save</span>
         </button>
       </section>
 
@@ -45,6 +46,8 @@ export default function SettingsScreen({ workspaceName }: { workspaceName: strin
           ))}
         </ul>
       </section>
+
+      <SettingsFields workspaceSlug={workspaceSlug} />
 
       <section className={`${card} flex flex-col gap-4 p-4 sm:p-6`}>
         <h2 className="m-0 text-[22px] font-bold leading-7">Appearance</h2>

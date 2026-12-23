@@ -39,6 +39,8 @@ const email = z.preprocess(
 
 const notes = z.preprocess(blankToNull, z.string().trim().max(2000, "Notes can be up to 2000 characters.").nullable());
 
+const custom = z.record(z.uuid(), z.string().max(2000, "That is too long.")).refine((value) => Object.keys(value).length <= 100, "Too many fields.");
+
 const name = (label: string) => z.string().trim().min(1, `${label} is required.`).max(80, `${label} is too long.`);
 
 const ministryIds = z
@@ -58,6 +60,7 @@ const shape = {
   email,
   notes,
   ministryIds,
+  custom,
 };
 
 function checkBaptism(value: { baptismStatus?: string; baptismDate?: string | null }, context: z.RefinementCtx) {
@@ -79,6 +82,7 @@ const createSchema = z
     email: shape.email.default(null),
     notes: shape.notes.default(null),
     ministryIds: shape.ministryIds.default([]),
+    custom: shape.custom.default({}),
   })
   .superRefine(checkBaptism)
   .superRefine((value, context) => {

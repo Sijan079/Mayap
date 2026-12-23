@@ -11,7 +11,10 @@ export type PersonDetailRecord = PersonListItem & {
   phone: string;
   email: string;
   notes: string;
+  fields: (PersonFieldRecord & { value: string })[];
 };
+
+export type PersonFieldRecord = { id: string; name: string; type: "TEXT" | "NUMBER" | "DATE" | "YES_NO"; adminOnly: boolean };
 export type PeopleListResult = { items: PersonListItem[]; total: number; page: number; pageSize: number; canCreate?: boolean; canEdit?: boolean };
 export type TeamRecord = { id: string; name: string; people: number; leader: string | null };
 export type TeamsResult = { teams: TeamRecord[]; noTeam: number };

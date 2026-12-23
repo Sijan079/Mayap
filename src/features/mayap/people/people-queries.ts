@@ -4,6 +4,8 @@ import type { WorkspaceContext } from "@/lib/workspace-auth";
 import { addedLabel, birthdayLabel, fullName, statusLabel, teamsLabel, type ListParams } from "./people-view";
 import { resolveBaptism } from "../../people/person-validation";
 import type { CreatePersonData, UpdatePersonData } from "./person-input";
+import { isFieldManager, listFields } from "./person-field-queries";
+import { planFieldValues } from "./person-fields";
 import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamsResult } from "./people-types";
 
 const PERSON_SELECT = {
@@ -62,6 +64,7 @@ const DETAIL_SELECT = {
   phone: true,
   email: true,
   notes: true,
+  fieldValues: { select: { fieldId: true, value: true } },
 } satisfies Prisma.PersonSelect;
 
 const isoDate = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : "");
@@ -71,7 +74,11 @@ const toDate = (value: string | null) => (value ? new Date(`${value}T00:00:00Z`)
 export async function getPerson(context: WorkspaceContext, id: string): Promise<PersonDetailRecord | null> {
   const row = await prisma.person.findFirst({ where: { id, workspaceId: context.workspaceId, status: { not: "ARCHIVED" } }, select: DETAIL_SELECT });
   if (!row) return null;
+  // Only the fields this caller may see, so a value never travels with a field that was left out.
+  const values = new Map(row.fieldValues.map((entry) => [entry.fieldId, entry.value]));
+  const fields = (await listFields(context)).map((field) => ({ ...field, value: values.get(field.id) ?? "" }));
   return {
+    fields,
     ...toListItem(row),
     birthday: birthdayLabel(row.birthdate),
     firstName: row.firstName,
@@ -98,9 +105,18 @@ async function teamsAreValid(client: Prisma.TransactionClient, context: Workspac
   return found === ids.length;
 }
 
+// Checks the custom values against this workspace's live fields.
+async function planCustom(client: Prisma.TransactionClient, context: WorkspaceContext, input: Record<string, string>) {
+  if (Object.keys(input).length === 0) return { ok: true as const, set: [], clear: [] };
+  const fields = await client.personField.findMany({ where: { workspaceId: context.workspaceId, archivedAt: null }, select: { id: true, type: true, adminOnly: true } });
+  return planFieldValues(fields, input, isFieldManager(context));
+}
+
 export async function createPerson(context: WorkspaceContext, data: CreatePersonData): Promise<WriteResult> {
   return prisma.$transaction(async (tx) => {
     if (!(await teamsAreValid(tx, context, data.ministryIds))) return BAD_TEAMS;
+    const custom = await planCustom(tx, context, data.custom);
+    if (!custom.ok) return { ok: false as const, status: 400 as const, error: custom.error };
     const person = await tx.person.create({
       data: {
         workspaceId: context.workspaceId,
@@ -117,6 +133,7 @@ export async function createPerson(context: WorkspaceContext, data: CreatePerson
         createdByUserId: context.userId,
         updatedByUserId: context.userId,
         ministries: { create: data.ministryIds.map((ministryId) => ({ ministryId })) },
+        fieldValues: { create: custom.set },
       },
       select: { id: true },
     });
@@ -131,6 +148,8 @@ export async function updatePerson(context: WorkspaceContext, id: string, data: 
     const baptism = resolveBaptism(current.baptismStatus, { baptismStatus: data.baptismStatus, baptismDate: data.baptismDate });
     if (!baptism.ok) return { ok: false as const, status: 400 as const, error: baptism.error };
     if (data.ministryIds && !(await teamsAreValid(tx, context, data.ministryIds))) return BAD_TEAMS;
+    const custom = await planCustom(tx, context, data.custom ?? {});
+    if (!custom.ok) return { ok: false as const, status: 400 as const, error: custom.error };
 
     const changed = await tx.person.updateMany({
       where: { id, workspaceId: context.workspaceId },
@@ -149,6 +168,11 @@ export async function updatePerson(context: WorkspaceContext, id: string, data: 
       },
     });
     if (changed.count === 0) return NOT_FOUND;
+    const touched = [...custom.clear, ...custom.set.map((entry) => entry.fieldId)];
+    if (touched.length) {
+      await tx.personFieldValue.deleteMany({ where: { personId: id, fieldId: { in: touched } } });
+      await tx.personFieldValue.createMany({ data: custom.set.map((entry) => ({ personId: id, ...entry })) });
+    }
     if (data.ministryIds) {
       await tx.personMinistry.deleteMany({ where: { personId: id } });
       await tx.personMinistry.createMany({ data: data.ministryIds.map((ministryId) => ({ personId: id, ministryId })) });

@@ -11,7 +11,6 @@ import PersonDialog from "@/features/mayap/people/person-dialog";
 
 const icon = "h-[18px] w-[18px]";
 const ARCHIVED_TAB = "__archived";
-const narrowIcon = "whitespace-nowrap @max-[639px]:w-12 @max-[639px]:px-0";
 
 type Props = { workspaceSlug: string; initial: PeopleListResult; teams: TeamRecord[] };
 
@@ -123,10 +122,10 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
           People <span className="font-my-sans text-lg font-semibold text-my-ink-muted">{everyone}</span>
         </h1>
         <div className="flex shrink-0 items-center gap-2">
-          {/* Icon only when the page area is narrow (sidebar open on a tablet), not only on phones. */}
-          <button type="button" disabled aria-label="Import" className={`${btnSecondary} ${narrowIcon} hidden sm:inline-flex`}><Upload className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[639px]:sr-only">Import</span></button>
-          <button type="button" disabled aria-label="Export" className={`${btnSecondary} ${narrowIcon} hidden sm:inline-flex`}><Download className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[639px]:sr-only">Export</span></button>
-          {canCreate ? <button type="button" onClick={() => setDialog({})} aria-label="Add person" className={`${btnPrimary} ${narrowIcon} hidden sm:inline-flex`}><Plus className={icon} strokeWidth={2} aria-hidden="true" /><span className="@max-[639px]:sr-only">Add person</span></button> : null}
+          {/* One row with the title: Import and Export lose their names first, then Add. Phones use the floating Add button. */}
+          <button type="button" disabled aria-label="Import" title="Import" className={`${btnSecondary} whitespace-nowrap max-sm:hidden @max-[559px]:w-12 @max-[559px]:px-0`}><Upload className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Import</span></button>
+          <button type="button" disabled aria-label="Export" title="Export" className={`${btnSecondary} whitespace-nowrap max-sm:hidden @max-[559px]:w-12 @max-[559px]:px-0`}><Download className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Export</span></button>
+          {canCreate ? <button type="button" onClick={() => setDialog({})} aria-label="Add person" className={`${btnPrimary} whitespace-nowrap max-sm:hidden @max-[419px]:w-12 @max-[419px]:px-0`}><Plus className={icon} strokeWidth={2} aria-hidden="true" /><span className="@max-[419px]:sr-only">Add person</span></button> : null}
         </div>
       </div>
 
@@ -180,20 +179,20 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
       </ul>
 
       {/* Large screens: a table, Name left-aligned, every other column centred. */}
-      <div className={`${card} hidden overflow-x-auto sm:block`}>
+      <div className={`${card} relative hidden overflow-x-auto sm:block`}>
         <table className="w-full border-collapse">
           <thead className="bg-my-sand text-sm font-semibold text-my-ink-mid">
             <tr>
               <th scope="col" className="px-4 py-3 text-left">Name</th>
               <th scope="col" className="px-4 py-3 text-center">Team</th>
-              <th scope="col" className="px-4 py-3 text-center">Status</th>
-              <th scope="col" className="px-4 py-3 text-center">Added</th>
-              <th scope="col" className="w-14 px-2 py-3"><span className="sr-only">Actions</span></th>
+              <th scope="col" className="hidden px-4 py-3 text-center lg:table-cell">Status</th>
+              <th scope="col" className="hidden px-4 py-3 text-center lg:table-cell">Added</th>
+              <th scope="col" className="sticky right-0 w-14 bg-my-sand px-2 py-3"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             {people.map((person) => (
-              <tr key={person.id} className="border-t border-my-line hover:bg-my-sand">
+              <tr key={person.id} className="group border-t border-my-line hover:bg-my-sand">
                 <td className="px-4 py-3">
                   {archivedView ? (
                     <span className="flex min-h-10 items-center gap-3 whitespace-nowrap font-semibold text-my-ink"><span className={`${avatar} h-9 w-9 text-sm`}>{initials(person.name)}</span>{person.name}</span>
@@ -205,12 +204,12 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
                   )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-center">{person.team}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-center">{person.status}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-center text-my-ink-mid">{person.added}</td>
-                <td className="px-2 py-3 text-center">
+                <td className="hidden whitespace-nowrap px-4 py-3 text-center lg:table-cell">{person.status}</td>
+                <td className="hidden whitespace-nowrap px-4 py-3 text-center text-my-ink-mid lg:table-cell">{person.added}</td>
+                <td className="sticky right-0 bg-my-card px-2 py-3 text-center group-hover:bg-my-sand">
                   {canEdit ? (
                     archivedView ? (
-                      <button type="button" aria-label={`Restore ${person.name}`} title="Restore" onClick={() => void archive(person.id, false)} className={`${btnGhost} min-h-11 px-2.5`}><RotateCcw className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`Restore ${person.name}`} title="Restore" onClick={() => void archive(person.id, false)} className={`${btnGhost} min-h-11 whitespace-nowrap px-2.5`}><RotateCcw className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />Restore</button>
                     ) : (
                       <button type="button" aria-haspopup="menu" aria-expanded={menu?.id === person.id} aria-label={`Actions for ${person.name}`} onClick={(event) => toggleMenu(person.id, event.currentTarget)} className={`${btnGhost} min-h-11 px-2.5`}>
                           <EllipsisVertical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -256,6 +255,12 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   );
 }
 
+function fieldText(type: string, value: string) {
+  if (type === "YES_NO") return value === "yes" ? "Yes" : "No";
+  if (type === "DATE") return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return value;
+}
+
 function PersonDetail({ workspaceSlug, person, canEdit, onBack, onEdit, onArchive, reload }: { workspaceSlug: string; person: PersonListItem; canEdit: boolean; onBack: () => void; onEdit: () => void; onArchive: () => void; reload: number }) {
   const [detail, setDetail] = useState<PersonDetailRecord | null>(null);
   const [failed, setFailed] = useState(false);
@@ -274,39 +279,46 @@ function PersonDetail({ workspaceSlug, person, canEdit, onBack, onEdit, onArchiv
     return () => controller.abort();
   }, [workspaceSlug, person.id, reload]);
 
-  const details: [string, string][] = [
+  // [label, value, key]: a workspace's own field may share a label, so rows are keyed by id.
+  const details: [string, string, string?][] = [
     ["Team", person.team],
     ["Status", person.status],
     ...(detail?.phone ? [["Phone", detail.phone] as [string, string]] : []),
     ...(detail?.email ? [["Email", detail.email] as [string, string]] : []),
     ...(detail?.birthday ? [["Birthday", detail.birthday] as [string, string]] : []),
+    ...(detail?.fields.filter((item) => item.value).map((item): [string, string, string] => [item.name, fieldText(item.type, item.value), item.id]) ?? []),
     ["Added", person.added],
     ...(detail?.notes ? [["Notes", detail.notes] as [string, string]] : []),
   ];
+  const actions = canEdit ? (
+    <span className="flex shrink-0 gap-2">
+      <button type="button" onClick={onArchive} aria-label="Archive" title="Archive" className={`${btnSecondary} @max-[639px]:w-12 @max-[639px]:px-0`}><Archive className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[639px]:sr-only">Archive</span></button>
+      <button type="button" onClick={onEdit} aria-label="Edit" title="Edit" className={`${btnPrimary} @max-[559px]:w-12 @max-[559px]:px-0`}><Pencil className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Edit</span></button>
+    </span>
+  ) : null;
   return (
-    <main className="mx-auto flex max-w-[880px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
-      <button type="button" onClick={onBack} className={`${btnGhost} self-start px-3`}>
-        <ArrowLeft className={icon} strokeWidth={1.75} aria-hidden="true" />People
-      </button>
-      <div className="flex flex-wrap items-center gap-4">
+    <main className="@container mx-auto flex max-w-[880px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
+      {/* Narrow: the actions sit in the top row and the name gets a line of its own. */}
+      <div className="flex min-h-12 items-center justify-between gap-3">
+        <button type="button" onClick={onBack} className={`${btnGhost} px-3`}>
+          <ArrowLeft className={icon} strokeWidth={1.75} aria-hidden="true" />People
+        </button>
+        <span className="hidden @max-[479px]:flex">{actions}</span>
+      </div>
+      <div className="flex items-center gap-4 @max-[479px]:flex-col @max-[479px]:gap-3 @max-[479px]:text-center">
         <span className={`${avatar} h-16 w-16 text-xl`}>{initials(person.name)}</span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 @max-[479px]:flex-none">
           <h1 className="m-0 text-[28px] font-bold leading-[34px]">{person.name}</h1>
           <span className="text-my-ink-mid">{person.team} · {person.status}</span>
         </div>
-        {canEdit ? (
-          <span className="flex gap-2">
-            <button type="button" onClick={onArchive} className={btnSecondary}><Archive className={icon} strokeWidth={1.75} aria-hidden="true" />Archive</button>
-            <button type="button" onClick={onEdit} className={btnPrimary}><Pencil className={icon} strokeWidth={1.75} aria-hidden="true" />Edit</button>
-          </span>
-        ) : null}
+        <span className="flex @max-[479px]:hidden">{actions}</span>
       </div>
       {failed ? <p role="alert" className="m-0 text-my-ink-mid">Could not load this person.</p> : null}
       <section className={`${card} p-4 sm:p-6`}>
         <h2 className="m-0 mb-3 text-[22px] font-bold leading-7">Details</h2>
         <dl className="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-[160px_1fr]">
-          {details.map(([label, value]) => (
-            <div key={label} className="contents">
+          {details.map(([label, value, key]) => (
+            <div key={key ?? label} className="contents">
               <dt className="text-sm font-semibold text-my-ink-muted sm:text-base sm:font-normal">{label}</dt>
               <dd className="m-0 mb-2 whitespace-pre-wrap break-words sm:mb-0">{value}</dd>
             </div>

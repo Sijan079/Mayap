@@ -29,6 +29,7 @@ import { runPersonValidationTests } from "./features/people/person-validation.te
 import { runPersonSerializationTests } from "./features/people/person-serialization.test.ts";
 import { runPeopleRoutesTests } from "./features/people/people-routes.test.ts";
 import { runLandingTests } from "./features/mayap/landing/showcase.test.ts";
+import { runPersonFieldTests } from "./features/mayap/people/person-fields.test.ts";
 import { runPersonInputTests } from "./features/mayap/people/person-input.test.ts";
 import { runAdminSameOriginTests } from "./features/mayap/admin/same-origin.test.ts";
 import { runWorkspaceAdminTests } from "./features/mayap/admin/workspace-admin.test.ts";
@@ -98,6 +99,7 @@ runRequestDecisionTests();
 runWorkspaceAdminTests();
 runAdminSameOriginTests();
 runPersonInputTests();
+runPersonFieldTests();
 runLandingTests();
 runPeopleUiTests();
 runMinistryTests();

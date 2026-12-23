@@ -34,7 +34,7 @@ export function runPersonInputTests() {
   // The caller can never choose the workspace, the audit fields or an archived status.
   const sneaky = create({ firstName: "Ana", lastName: "Reyes", workspaceId: "other", createdByUserId: "x", id: "y" });
   assert.ok(sneaky.ok);
-  if (sneaky.ok) assert.deepEqual(Object.keys(sneaky.data).sort(), ["baptismDate", "baptismStatus", "birthdate", "email", "firstName", "gender", "lastName", "ministryIds", "notes", "phone", "status"]);
+  if (sneaky.ok) assert.deepEqual(Object.keys(sneaky.data).sort(), ["baptismDate", "baptismStatus", "birthdate", "custom", "email", "firstName", "gender", "lastName", "ministryIds", "notes", "phone", "status"]);
   assert.equal(create({ firstName: "Ana", lastName: "Reyes", status: "ARCHIVED" }).ok, false);
   assert.equal(update({ status: "ARCHIVED" }).ok, false);
   assert.equal(update({ status: "MEMBER" }).ok, true);
@@ -64,6 +64,9 @@ export function runPersonInputTests() {
   // The row menu floats over the page: inside the table's scroll box it was cut off on lower rows.
   const screen = readFileSync(join(process.cwd(), "src", "features", "mayap", "app", "people-screen.tsx"), "utf8");
   assert.match(screen, /role="menu"[^>]*className="fixed /);
+
+  // Page titles keep their buttons on the same row; the buttons shrink to icons instead of wrapping.
+  assert.doesNotMatch(screen, /flex-wrap items-center (justify-(between|end) )?gap-[234]/);
 
   // Dates: real, not in the future. A baptism date needs Baptized.
   assert.equal(create({ firstName: "A", lastName: "B", birthdate: "1990-02-30" }).ok, false);
