@@ -6,6 +6,7 @@ import TeamsScreen from "@/features/mayap/app/teams-screen";
 import EventsScreen from "@/features/mayap/events/events-screen";
 import AttendanceScreen from "@/features/mayap/events/attendance-screen";
 import ReportScreen from "@/features/mayap/events/report-screen";
+import { getReport, getSheet, listEvents } from "@/features/mayap/events/event-queries";
 import SettingsScreen from "@/features/mayap/app/settings-screen";
 import { loadPeoplePermissions, requireMayapPeopleView } from "@/features/mayap/people/people-access";
 import { listPeople, listTeams } from "@/features/mayap/people/people-queries";
@@ -23,11 +24,15 @@ export default async function WorkspacePathPage({ params }: PageProps) {
   const context = await requireWorkspaceContext(workspaceSlug).catch(() => null);
   if (!context) notFound();
 
-  // Events and Attendance are a UI trial on sample data: they read and write nothing.
-  if (path[0] === "events" || route === "attendance") {
-    if (path.length > 2 || !(await requireMayapPeopleView(workspaceSlug).catch(() => null))) notFound();
-    if (route === "attendance") return <ReportScreen />;
-    return path[1] ? <AttendanceScreen workspaceSlug={workspaceSlug} eventId={path[1]} /> : <EventsScreen workspaceSlug={workspaceSlug} />;
+  // Any member may open Events: what they see and change is decided per event, so a checker needs no People grant.
+  if (path[0] === "events") {
+    if (path.length > 2) notFound();
+    return path[1] ? <AttendanceScreen workspaceSlug={workspaceSlug} initial={await getSheet(context, path[1])} /> : <EventsScreen workspaceSlug={workspaceSlug} initial={await listEvents(context)} />;
+  }
+  if (route === "attendance") {
+    const report = await getReport(context, "", 4);
+    if (!report) notFound();
+    return <ReportScreen workspaceSlug={workspaceSlug} initial={report} />;
   }
 
   switch (route) {

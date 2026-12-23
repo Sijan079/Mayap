@@ -1,5 +1,8 @@
+"use client";
+
 import { Check, UserPlus } from "lucide-react";
-import { avatar, btnPrimary, btnSecondary, card, chipRole, field, initials } from "@/features/mayap/ui/styles";
+import { HeaderButton } from "@/features/mayap/ui/parts";
+import { avatar, card, chipRole, count, field, heading, initials, label, page, title } from "@/features/mayap/ui/styles";
 import { sampleMembers } from "./sample-data";
 import SettingsFields from "./settings-fields";
 
@@ -9,29 +12,21 @@ const roleLabel = { OWNER: "Owner", ADMIN: "Admin", MEMBER: "Member" } as const;
 
 export default function SettingsScreen({ workspaceSlug, workspaceName }: { workspaceSlug: string; workspaceName: string }) {
   return (
-    <main className="mx-auto flex max-w-[880px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
-      <h1 className="m-0 text-[28px] font-bold leading-[34px]">Settings</h1>
+    <main className={page}>
+      <h1 className={title}>Settings</h1>
 
       <section className={`${card} flex flex-col gap-4 p-4 sm:p-6`}>
-        <h2 className="m-0 text-[22px] font-bold leading-7">Workspace</h2>
-        <label className="flex flex-col gap-2 font-semibold">
-          Workspace name
-          <input type="text" defaultValue={workspaceName} className={`${field} font-normal`} />
-        </label>
-        <button type="button" disabled aria-label="Save" className={`${btnPrimary} self-end max-sm:w-12 max-sm:px-0`}>
-          <Check className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" /><span className="max-sm:hidden">Save</span>
-        </button>
+        <h2 className={heading}>Workspace</h2>
+        <div className="flex items-end gap-3">
+          <label className={`${label} flex-1`}>Workspace name<input type="text" defaultValue={workspaceName} className={field} /></label>
+          <HeaderButton primary disabled label="Save" Icon={Check} />
+        </div>
       </section>
 
       <section className={`${card} flex flex-col gap-4 p-4 sm:p-6`}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="m-0 flex items-baseline gap-2 text-[22px] font-bold leading-7">
-            Members <span className="font-my-sans text-base font-semibold text-my-ink-muted">{sampleMembers.length}</span>
-          </h2>
-          <button type="button" disabled className={btnSecondary} aria-label="Invite">
-            <UserPlus className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-            <span className="hidden sm:inline">Invite</span>
-          </button>
+          <h2 className={`${heading} flex items-baseline gap-2`}>Members <span className={count}>{sampleMembers.length}</span></h2>
+          <HeaderButton disabled label="Invite" Icon={UserPlus} />
         </div>
         <ul className="m-0 flex list-none flex-col divide-y divide-my-line p-0">
           {sampleMembers.map((member) => (
@@ -50,7 +45,7 @@ export default function SettingsScreen({ workspaceSlug, workspaceName }: { works
       <SettingsFields workspaceSlug={workspaceSlug} />
 
       <section className={`${card} flex flex-col gap-4 p-4 sm:p-6`}>
-        <h2 className="m-0 text-[22px] font-bold leading-7">Appearance</h2>
+        <h2 className={heading}>Appearance</h2>
         <div className="flex min-h-12 items-center justify-between gap-3">
           <span className="font-semibold">Language</span>
           <span className="text-my-ink-mid">English</span>

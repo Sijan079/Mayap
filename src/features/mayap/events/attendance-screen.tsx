@@ -1,107 +1,209 @@
 "use client";
 
-import { Check, CheckCheck, ChevronLeft, Plus, Search, UserPlus, X } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
-import { avatar, btnPrimary, btnSecondary, card, chip, field, initials } from "@/features/mayap/ui/styles";
-import { attendeesOn, countMarks, markAllPresent, nextMark, type Mark, type Marks } from "./attendance";
-import { Dialog, icon, page, SampleChip, shortDate, tab, title, typeTone } from "./parts";
-import { TEAMS, type ChurchDate } from "./sample-events";
-import { addVisitor, saveMarks, useEventStore } from "./store";
+import { Check, CheckCheck, LogOut, Plus, Search, UserPlus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { BackLink, Dialog, HeaderButton, Problem, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { avatar, btnPrimary, btnSecondary, card, chip, field, icon, initials, label, page, tableHead, title } from "@/features/mayap/ui/styles";
+import DetailsPanel from "./details-panel";
+import type { EventDetails, SheetData, SheetPerson } from "./event-types";
+import { eventsUrl, send, shortDate, typeTone } from "./parts";
 
-export default function AttendanceScreen({ workspaceSlug, eventId }: { workspaceSlug: string; eventId: string }) {
-  const { dates } = useEventStore();
-  const event = dates.find((item) => item.id === eventId);
+export default function AttendanceScreen({ workspaceSlug, initial }: { workspaceSlug: string; initial: SheetData | null }) {
   const back = `/w/${encodeURIComponent(workspaceSlug)}/events`;
-  if (event) return <Take key={event.id} event={event} back={back} />;
+  if (initial) return <Take key={initial.id} initial={initial} back={back} url={`${eventsUrl(workspaceSlug)}/${initial.id}`} />;
   return (
     <main className={page}>
-      <h1 className={title}>Event not found</h1>
-      <Link href={back} className={`${btnSecondary} self-start`}>Events</Link>
+      <BackLink label="Events" href={back} />
+      <h1 className={`${title} !whitespace-normal`}>Event not found</h1>
     </main>
   );
 }
 
-function Take({ event, back }: { event: ChurchDate; back: string }) {
-  const { dates, people: everyone } = useEventStore();
-  const people = attendeesOn(everyone, event.date);
-  const [marks, setMarks] = useState<Marks>(event.marks);
+type Mark = boolean | null;
+const word = (mark: Mark) => (mark === null ? "unmarked" : mark ? "present" : "absent");
+
+function Take({ initial, back, url }: { initial: SheetData; back: string; url: string }) {
+  const router = useRouter();
+  const [sheet, setSheet] = useState(initial);
   const [team, setTeam] = useState("");
   const [query, setQuery] = useState("");
-  const [saved, setSaved] = useState(false);
   const [visitor, setVisitor] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [problem, setProblem] = useState("");
+  // Before the day there is nobody to mark yet, so the page opens on Details.
+  const [view, setView] = useState<"attendance" | "details">(initial.future ? "details" : "attendance");
+  // What was typed and not saved yet; null means nothing.
+  const [draft, setDraft] = useState<EventDetails | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [detailsProblem, setDetailsProblem] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  // Saves for one person run one after another, so their last tap is the one kept; different people save side by side.
+  const queues = useRef(new Map<string, Promise<void>>());
+  const everyone = useRef(Promise.resolve());
+  // What the server last accepted, shown again when a save fails.
+  const kept = useRef(new Map(initial.people.map((person) => [person.id, person.present])));
+  const failed = useRef(new Set<string>());
 
-  const counts = countMarks(people.map((person) => person.id), marks);
+  const { people, finished } = sheet;
+  const present = people.filter((person) => person.present === true).length;
+  const absent = people.filter((person) => person.present === false).length;
+  const unmarked = people.length - present - absent;
   const wanted = query.trim().toLowerCase();
-  const shown = people.filter((person) => (!team || person.team === team) && person.name.toLowerCase().includes(wanted));
-  const lastTwo = dates.filter((item) => item.type === event.type && item.date < event.date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2).reverse();
+  const shown = people.filter((person) => (!team || person.teamIds.includes(team)) && person.name.toLowerCase().includes(wanted));
 
-  const change = (next: Marks) => { setSaved(false); setMarks(next); };
-  const mark = (id: string, value: Mark | undefined) => {
-    const next = { ...marks };
-    if (value) next[id] = value;
-    else delete next[id];
-    change(next);
+  const settled = () => Promise.all([everyone.current, ...queues.current.values()]).then(() => {});
+  const reload = async () => {
+    await settled();
+    const response = await fetch(url, { cache: "no-store" }).catch(() => null);
+    if (!response?.ok) return;
+    const next = (await response.json()) as SheetData;
+    kept.current = new Map(next.people.map((person) => [person.id, person.present]));
+    setSheet(next);
   };
-  const save = () => { saveMarks(event.id, marks); setSaved(true); };
-  const markAll = () => change(markAllPresent(shown.map((person) => person.id), marks));
+  // The browser's Back button can bring the page up with old marks, so ask again on arrival.
+  useEffect(() => {
+    let live = true;
+    void fetch(url, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const next = (await response.json()) as SheetData;
+        // A tap made while this was loading is newer than what came back.
+        if (!live || queues.current.size > 0) return;
+        kept.current = new Map(next.people.map((person) => [person.id, person.present]));
+        setSheet(next);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [url]);
+  const save = async (ids: string[], value: Mark, body: object) => {
+    const error = await send(`${url}/marks`, "POST", body);
+    for (const id of ids) {
+      if (error) {
+        failed.current.add(id);
+        set(new Set([id]), kept.current.get(id) ?? null);
+      } else {
+        failed.current.delete(id);
+        kept.current.set(id, value);
+      }
+    }
+    if (error) setProblem(`Not saved. ${error} Tap again.`);
+    else if (failed.current.size === 0) setProblem("");
+  };
+  const set = (ids: ReadonlySet<string>, value: Mark) => setSheet((now) => ({ ...now, people: now.people.map((person) => (ids.has(person.id) ? { ...person, present: value } : person)) }));
+  const mark = (person: SheetPerson, value: Mark) => {
+    if (value === null && finished) return;
+    set(new Set([person.id]), value);
+    const before = queues.current.get(person.id) ?? everyone.current;
+    queues.current.set(person.id, before.then(() => save([person.id], value, { personId: person.id, present: value })));
+  };
+  // One big target on phones: unmarked, then present, then absent. A finished event has no unmarked.
+  const next = (value: Mark): Mark => (value === null ? true : value ? false : finished ? true : null);
+  const markAll = () => {
+    const ids = shown.filter((person) => person.present === null).map((person) => person.id);
+    if (ids.length === 0) return;
+    set(new Set(ids), true);
+    const before = settled();
+    everyone.current = before.then(() => save(ids, true, { all: true, personIds: ids }));
+    queues.current.clear();
+  };
+  useEffect(() => {
+    if (!draft) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    globalThis.addEventListener("beforeunload", warn);
+    return () => globalThis.removeEventListener("beforeunload", warn);
+  }, [draft]);
+  const saveDetails = async () => {
+    if (!draft || saving) return;
+    setSaving(true);
+    const error = await send(`${url}/details`, "PATCH", draft);
+    setDetailsProblem(error && `Not saved. ${error}`);
+    if (!error) {
+      setSheet((now) => ({ ...now, ...draft, title: draft.title.trim().replace(/\s+/g, " "), details: draft.details.trim() }));
+      setDraft(null);
+    }
+    setSaving(false);
+  };
+  const leave = async (discard = false) => {
+    if (draft && !discard) return setLeaving(true);
+    await settled();
+    router.push(back);
+    router.refresh();
+  };
+  const finish = async () => {
+    await settled();
+    if (failed.current.size > 0) {
+      setFinishing(false);
+      setProblem("Some marks were not saved. Tap them again, then press Done.");
+      return;
+    }
+    const error = await send(`${url}/done`, "POST");
+    setFinishing(false);
+    if (error) setProblem(error);
+    else await leave();
+  };
+  const done = () => (finished ? void leave() : unmarked > 0 ? setFinishing(true) : void finish());
 
-  const dots = (id: string) => (
-    <span className="inline-flex gap-1.5" role="img" aria-label={`Present ${lastTwo.filter((item) => item.marks[id] === "present").length} of the last ${lastTwo.length}`}>
-      {lastTwo.map((item) => <span key={item.id} className={`h-2.5 w-2.5 rounded-full border-2 ${item.marks[id] === "present" ? "border-my-brand bg-my-brand" : "border-my-field-border"}`} />)}
+  const dots = (person: SheetPerson) => (
+    <span className="inline-flex gap-1.5" role="img" aria-label={`Present ${person.lastTwo.filter(Boolean).length} of the last ${person.lastTwo.length}`}>
+      {person.lastTwo.map((was, index) => <span key={index} className={`h-2.5 w-2.5 rounded-full border-2 ${was ? "border-my-brand bg-my-brand" : "border-my-field-border"}`} />)}
     </span>
   );
-  const segment = (id: string, value: Mark, label: string, Icon: typeof Check, on: string) => (
-    <button type="button" aria-pressed={marks[id] === value} onClick={() => mark(id, marks[id] === value ? undefined : value)} className={`inline-flex min-h-11 items-center gap-1.5 border px-3 text-[15px] font-semibold first:rounded-l-[10px] last:rounded-r-[10px] ${marks[id] === value ? on : "border-my-line bg-my-card text-my-ink-mid hover:bg-my-sand"}`}>
+  const segment = (person: SheetPerson, value: boolean, label: string, Icon: typeof Check, on: string) => (
+    <button type="button" aria-pressed={person.present === value} onClick={() => mark(person, person.present === value ? null : value)} className={`inline-flex min-h-11 items-center gap-1.5 border px-3 font-semibold first:rounded-l-[10px] last:rounded-r-[10px] ${person.present === value ? on : "border-my-line bg-my-card text-my-ink-mid hover:bg-my-sand"}`}>
       <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />{label}
     </button>
   );
 
   return (
     <main className={`${page} pb-28 sm:pb-8`}>
-      <Link href={back} className="inline-flex min-h-11 items-center gap-1 self-start font-semibold text-my-brand no-underline"><ChevronLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />Events</Link>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className={`${title} !whitespace-normal`}>{event.type}</h1>
-          <span className={`${chip} shrink-0 ${typeTone[event.type]}`}>{shortDate(event.date)}</span>
-          <SampleChip />
+      <BackLink label="Events" href={back} onClick={(event) => { event.preventDefault(); void leave(); }} />
+      <div className="flex items-center gap-3 max-sm:flex-wrap">
+        <div className="flex min-w-0 flex-1 flex-wrap max-sm:basis-full items-center gap-x-3 gap-y-1">
+          <h1 className={`${title} !whitespace-normal break-words`}>{sheet.title || sheet.type}</h1>
+          <span className={`${chip} shrink-0 ${typeTone(sheet.type)}`}>{sheet.title ? `${sheet.type}, ` : ""}{shortDate(sheet.date)}</span>
         </div>
-        <button type="button" onClick={save} aria-label={saved ? "Saved" : "Save"} className={`${btnPrimary} shrink-0 max-sm:hidden @max-[559px]:w-12 @max-[559px]:px-0`}><Check className={icon} strokeWidth={2} aria-hidden="true" /><span className="@max-[559px]:hidden">{saved ? "Saved" : "Save"}</span></button>
+        <div role="tablist" aria-label="Event" className={`${card} flex shrink-0 gap-1 p-1 max-sm:w-full`}>
+          {(["attendance", "details"] as const).map((item) => (
+            <button key={item} type="button" role="tab" aria-selected={view === item} onClick={() => setView(item)} className={`min-h-11 rounded-[10px] px-4 font-semibold max-sm:flex-1 ${view === item ? "bg-my-brand-tint text-my-brand" : "text-my-ink-mid hover:bg-my-sand"}`}>{item === "attendance" ? "Attendance" : "Details"}</button>
+          ))}
+        </div>
+        {view === "details" || sheet.future ? null : <HeaderButton primary phone={false} label="Done" Icon={Check} onClick={done} />}
       </div>
+      {view === "details" ? <DetailsPanel sheet={sheet} value={draft ?? sheet} changed={draft !== null} busy={saving} problem={detailsProblem} onChange={({ title, details, files }) => setDraft({ title, details, files })} onSave={() => void saveDetails()} />
+      : sheet.future ? <p className="m-0">Attendance opens on {shortDate(sheet.date)}.</p>
+      : <>
       <div className="flex flex-wrap gap-3" role="status">
-        <span className={`${chip} min-h-7 bg-my-success-wash px-2.5 !text-sm text-my-success`}>{counts.present} present</span>
-        <span className={`${chip} min-h-7 bg-my-danger-wash px-2.5 !text-sm text-my-danger`}>{counts.absent} absent</span>
-        <span className={`${chip} min-h-7 bg-my-sand px-2.5 !text-sm text-my-ink-mid`}>{counts.unmarked} unmarked</span>
+        <span className={`${chip} min-h-7 bg-my-success-wash px-2.5 !text-sm text-my-success`}>{present} present</span>
+        <span className={`${chip} min-h-7 bg-my-danger-wash px-2.5 !text-sm text-my-danger`}>{absent} absent</span>
+        <span className={`${chip} min-h-7 bg-my-sand px-2.5 !text-sm text-my-ink-mid`}>{unmarked} unmarked</span>
       </div>
+      <Problem text={problem} />
       <div className="flex items-center gap-3">
-        <label className="relative block min-w-0 flex-1 sm:max-w-[320px]">
+        <label className="relative block min-w-0 flex-1">
           <span className="sr-only">Search people</span>
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-my-ink-muted" strokeWidth={1.75} aria-hidden="true" />
           <input type="search" value={query} onChange={(change) => setQuery(change.target.value)} placeholder="Search people" className={`${field} pl-11`} />
         </label>
         <span className="ml-auto flex shrink-0 gap-3">
-          <button type="button" onClick={markAll} className={`${btnSecondary} whitespace-nowrap max-sm:hidden`}><CheckCheck className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[759px]:sr-only">Mark all present</span></button>
-          <button type="button" onClick={() => setVisitor(true)} aria-label="Add visitor" title="Add visitor" className={`${btnSecondary} whitespace-nowrap @max-[759px]:w-12 @max-[759px]:px-0`}><UserPlus className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[759px]:hidden">Add visitor</span></button>
+          <HeaderButton phone={false} label="Mark all present" Icon={CheckCheck} onClick={markAll} />
+          <HeaderButton label="Add visitor" Icon={UserPlus} onClick={() => setVisitor(true)} />
         </span>
       </div>
-      <div role="tablist" aria-label="Teams" className="flex gap-1 overflow-x-auto">
-        {["", ...TEAMS].map((name) => (
-          <button key={name} type="button" role="tab" aria-selected={team === name} onClick={() => setTeam(name)} className={tab(team === name)}>{name || "All"}</button>
-        ))}
-      </div>
+      <Tabs label="Teams" items={[{ id: "", name: "All" }, ...sheet.teams]} value={team} onChange={setTeam} />
 
       <ul className={`${card} m-0 list-none divide-y divide-my-line overflow-hidden p-0 @min-[720px]:hidden`}>
         {shown.map((person) => (
           <li key={person.id}>
             {/* One big target: a tap moves from unmarked to present to absent. */}
-            <button type="button" onClick={() => mark(person.id, nextMark(marks[person.id]))} aria-label={`${person.name}: ${marks[person.id] ?? "unmarked"}`} className={`flex min-h-[76px] w-full items-center gap-3 px-4 py-2 text-left ${marks[person.id] === "present" ? "bg-my-brand-tint" : ""}`}>
-              <span className={`${avatar} h-10 w-10`}>{initials(person.name)}</span>
+            <button type="button" onClick={() => mark(person, next(person.present))} aria-label={`${person.name}: ${word(person.present)}`} className={`flex min-h-[76px] w-full items-center gap-3 px-4 py-2 text-left ${person.present ? "bg-my-brand-tint" : ""}`}>
+              <span className={`${avatar} h-10 w-10 text-sm`}>{initials(person.name)}</span>
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="truncate font-semibold">{person.name}</span>
-                <span className="flex items-center gap-2 text-sm text-my-ink-muted">{person.team || "No team"}{dots(person.id)}</span>
+                <span className="flex items-center gap-2 text-sm text-my-ink-muted">{person.team || "No team"}{dots(person)}</span>
               </span>
-              <span className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${marks[person.id] === "present" ? "bg-my-brand text-my-on-brand" : marks[person.id] === "absent" ? "bg-my-danger-wash text-my-danger" : "border-2 border-my-field-border"}`}>
-                {marks[person.id] === "present" ? <Check className="h-6 w-6" strokeWidth={2} aria-hidden="true" /> : marks[person.id] === "absent" ? <X className="h-6 w-6" strokeWidth={2} aria-hidden="true" /> : null}
+              <span className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${person.present === true ? "bg-my-brand text-my-on-brand" : person.present === false ? "bg-my-danger-wash text-my-danger" : "border-2 border-my-field-border"}`}>
+                {person.present === true ? <Check className="h-6 w-6" strokeWidth={2} aria-hidden="true" /> : person.present === false ? <X className="h-6 w-6" strokeWidth={2} aria-hidden="true" /> : null}
               </span>
             </button>
           </li>
@@ -111,7 +213,7 @@ function Take({ event, back }: { event: ChurchDate; back: string }) {
 
       <div className={`${card} relative hidden overflow-hidden @min-[720px]:block`}>
         <table className="w-full border-collapse">
-          <thead className="bg-my-sand text-sm font-semibold text-my-ink-mid">
+          <thead className={tableHead}>
             <tr>
               <th scope="col" className="px-4 py-3 text-left">Name</th>
               <th scope="col" className="px-4 py-3 text-center">Team</th>
@@ -121,14 +223,14 @@ function Take({ event, back }: { event: ChurchDate; back: string }) {
           </thead>
           <tbody>
             {shown.map((person) => (
-              <tr key={person.id} className="border-t border-my-line">
-                <td className="px-4 py-2.5"><span className="flex items-center gap-3 font-semibold"><span className={`${avatar} h-9 w-9 text-sm`}>{initials(person.name)}</span>{person.name}</span></td>
-                <td className="px-4 py-2.5 text-center text-my-ink-mid">{person.team || "No team"}</td>
-                <td className="px-4 py-2.5 text-center">{dots(person.id)}</td>
-                <td className="px-4 py-2.5">
+              <tr key={person.id} className="border-t border-my-line hover:bg-my-sand">
+                <td className="px-4 py-3"><span className="flex items-center gap-3 font-semibold"><span className={`${avatar} h-9 w-9 text-sm`}>{initials(person.name)}</span>{person.name}</span></td>
+                <td className="px-4 py-3 text-center text-my-ink-mid">{person.team || "No team"}</td>
+                <td className="px-4 py-3 text-center">{dots(person)}</td>
+                <td className="px-4 py-3">
                   <span className="flex justify-center">
-                    {segment(person.id, "present", "Present", Check, "border-my-brand bg-my-brand text-my-on-brand")}
-                    {segment(person.id, "absent", "Absent", X, "border-my-danger-wash bg-my-danger-wash text-my-danger")}
+                    {segment(person, true, "Present", Check, "border-my-brand bg-my-brand text-my-on-brand")}
+                    {segment(person, false, "Absent", X, "border-my-danger-wash bg-my-danger-wash text-my-danger")}
                   </span>
                 </td>
               </tr>
@@ -139,22 +241,46 @@ function Take({ event, back }: { event: ChurchDate; back: string }) {
       </div>
 
       <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 border-t border-my-line bg-my-card px-4 py-3 sm:hidden">
-        <span className="flex-1 text-lg font-semibold tabular-nums">{counts.present}<span className="font-normal text-my-ink-muted"> of {people.length}</span></span>
+        <span className="flex-1 text-lg font-semibold tabular-nums">{present}<span className="font-normal text-my-ink-muted"> of {people.length}</span></span>
         <button type="button" onClick={markAll} aria-label="Mark all present" className={`${btnSecondary} w-12 !px-0`}><CheckCheck className={icon} strokeWidth={1.75} aria-hidden="true" /></button>
-        <button type="button" onClick={save} aria-label={saved ? "Saved" : "Save"} className={`${btnPrimary} ${saved ? "" : "w-12 !px-0"}`}><Check className={icon} strokeWidth={2} aria-hidden="true" />{saved ? "Saved" : null}</button>
+        <button type="button" onClick={done} className={btnPrimary}><Check className={icon} strokeWidth={2} aria-hidden="true" />Done</button>
       </div>
-      {visitor ? <AddVisitor onClose={() => setVisitor(false)} onAdd={(name, to) => { mark(addVisitor(name, to, event.date), "present"); setVisitor(false); }} /> : null}
+      </>}
+      {leaving ? (
+        <Dialog heading="Leave without saving?" close="Stay" onClose={() => setLeaving(false)} onSubmit={() => void leave(true)} submit={<SubmitButton danger label="Leave" Icon={LogOut} />}>
+          <p className="m-0">Your changes in Details will be lost.</p>
+        </Dialog>
+      ) : null}
+      {visitor ? <AddVisitor url={url} teams={sheet.teams} onClose={() => setVisitor(false)} onAdded={async () => { await reload(); setVisitor(false); }} /> : null}
+      {finishing ? (
+        <Dialog heading="Mark as done?" onClose={() => setFinishing(false)} onSubmit={() => void finish()} submit={<SubmitButton label="Done" />}>
+          <p className="m-0">{unmarked} unmarked will be counted absent.</p>
+        </Dialog>
+      ) : null}
     </main>
   );
 }
 
-function AddVisitor({ onClose, onAdd }: { onClose: () => void; onAdd: (name: string, team: string) => void }) {
-  const [name, setName] = useState("");
-  const [team, setTeam] = useState("");
+function AddVisitor({ url, teams, onClose, onAdded }: { url: string; teams: SheetData["teams"]; onClose: () => void; onAdded: () => Promise<void> }) {
+  const [firstName, setFirst] = useState("");
+  const [lastName, setLast] = useState("");
+  const [teamId, setTeam] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const add = async () => {
+    if (busy || !firstName.trim()) return;
+    setBusy(true);
+    const error = await send(`${url}/visitors`, "POST", { firstName, lastName, teamId: teamId || null });
+    if (error) setProblem(error);
+    else await onAdded();
+    setBusy(false);
+  };
   return (
-    <Dialog heading="Add visitor" onClose={onClose} onSubmit={() => { if (name.trim()) onAdd(name.trim(), team); }} submit={<button type="submit" disabled={!name.trim()} className={btnPrimary}><Plus className={icon} strokeWidth={2} aria-hidden="true" />Add</button>}>
-      <label className="flex flex-col gap-2 font-semibold">Name<input type="text" required autoFocus maxLength={80} value={name} onChange={(event) => setName(event.target.value)} className={`${field} font-normal`} /></label>
-      <label className="flex flex-col gap-2 font-semibold">Team<select value={team} onChange={(event) => setTeam(event.target.value)} className={`${field} font-normal`}><option value="">No team</option>{TEAMS.map((item) => <option key={item}>{item}</option>)}</select></label>
+    <Dialog heading="Add visitor" busy={busy} onClose={onClose} onSubmit={() => void add()} submit={<SubmitButton label="Add" Icon={Plus} busy={busy} disabled={!firstName.trim()} />}>
+      <Problem text={problem} />
+      <label className={label}>First name<input type="text" required maxLength={80} value={firstName} onChange={(event) => setFirst(event.target.value)} className={field} /></label>
+      <label className={label}>Last name<input type="text" maxLength={80} value={lastName} onChange={(event) => setLast(event.target.value)} className={field} /></label>
+      <label className={label}>Team<select value={teamId} onChange={(event) => setTeam(event.target.value)} className={field}><option value="">No team</option>{teams.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     </Dialog>
   );
 }

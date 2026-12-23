@@ -13,18 +13,23 @@ const supabaseConnectOrigin = (() => {
   }
 })();
 
+// Google may run on our pages only when its file picker is set up (Events, Details).
+const googlePicker = Boolean(process.env.NEXT_PUBLIC_GOOGLE_PICKER_CLIENT_ID?.trim() && process.env.NEXT_PUBLIC_GOOGLE_PICKER_API_KEY?.trim());
+const whenPicker = (sources: string) => (googlePicker ? ` ${sources}` : "");
+
 const cspHeader = [
   "default-src 'self'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
   "form-action 'self'",
   "object-src 'none'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval'${whenPicker("https://apis.google.com https://accounts.google.com/gsi/client")}`,
+  `style-src 'self' 'unsafe-inline'${whenPicker("https://accounts.google.com/gsi/style")}`,
+  `frame-src 'self'${whenPicker("https://docs.google.com https://accounts.google.com/gsi/")}`,
   "img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com",
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
-  `connect-src 'self' ws: wss: wss://api.deepgram.com${supabaseConnectOrigin ? ` ${supabaseConnectOrigin}` : ""}`,
+  `connect-src 'self' ws: wss: wss://api.deepgram.com${supabaseConnectOrigin ? ` ${supabaseConnectOrigin}` : ""}${whenPicker("https://accounts.google.com/gsi/")}`,
   "worker-src 'self' blob:",
 ].join("; ");
 

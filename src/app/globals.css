@@ -126,10 +126,11 @@ html body[data-scroll-locked] {
   color-scheme: light;
 }
 
-button,
-input,
-select,
-textarea {
+/* Mayap screens are left out: this rule beats every Tailwind font class, so their buttons and fields lost their weight. */
+button:not(:where(.mayap *)),
+input:not(:where(.mayap *)),
+select:not(:where(.mayap *)),
+textarea:not(:where(.mayap *)) {
   font: inherit;
 }
 

@@ -8,7 +8,7 @@ import { MayapLogo, MayapMark } from "@/features/mayap/ui/logo";
 import RememberAccount from "@/features/mayap/auth/remember-account";
 import { signOutToLogin } from "@/features/mayap/auth/sign-out";
 import AccountMenu, { AccountAvatar, type AccountInfo } from "./account-menu";
-import { btnSecondary } from "@/features/mayap/ui/styles";
+import { badge, btnSecondary, icon } from "@/features/mayap/ui/styles";
 
 // The Mayap app frame. From 640px: a collapsible left sidebar. Below 640px: a bottom tab bar with
 // the two most used tabs plus More, in thumb reach for one-handed use.
@@ -44,7 +44,7 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
           title={collapsed ? workspaceName : undefined}
           className={`flex min-h-12 items-center gap-3 rounded-[10px] border border-my-line bg-my-card px-3 text-my-ink no-underline hover:bg-my-sand ${collapsed ? "justify-center px-0" : ""}`}
         >
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-my-marigold font-my-display text-sm font-bold text-my-on-marigold">
+          <span className={`${badge} h-7 w-7 text-sm`}>
             {workspaceName.trim()[0]?.toUpperCase() ?? "?"}
           </span>
           {collapsed ? null : <span className="min-w-0 flex-1 truncate font-semibold">{workspaceName}</span>}
@@ -123,24 +123,24 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
             <div className="flex items-center gap-3 px-3 py-2">
               <AccountAvatar account={account} size={44} />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-[17px] font-semibold text-my-ink">{account.name}</span>
+                <span className="truncate font-semibold text-my-ink">{account.name}</span>
                 <span className="truncate text-sm text-my-ink-muted">{account.email}</span>
               </span>
             </div>
             <span className="my-1 h-px bg-my-line" aria-hidden="true" />
             {NAV.slice(2).map(({ href, label, Icon }) => (
-              <Link key={href} href={`${base}/${href}`} onClick={() => setMoreOpen(false)} aria-current={isCurrent(href) ? "page" : undefined} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
+              <Link key={href} href={`${base}/${href}`} onClick={() => setMoreOpen(false)} aria-current={isCurrent(href) ? "page" : undefined} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink no-underline hover:bg-my-sand">
                 <Icon className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> {label}
               </Link>
             ))}
-            <Link href="/workspaces" className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
+            <Link href="/workspaces" className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink no-underline hover:bg-my-sand">
               <ArrowLeftRight className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> Switch workspace
             </Link>
-            <button type="button" onClick={() => void signOutToLogin()} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-left text-[17px] font-semibold text-my-danger hover:bg-my-sand">
+            <button type="button" onClick={() => void signOutToLogin()} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand">
               <LogOut className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> Sign out
             </button>
             <button type="button" onClick={() => setMoreOpen(false)} className={`${btnSecondary} mt-2`}>
-              <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" /> Close
+              <X className={icon} strokeWidth={1.75} aria-hidden="true" /> Close
             </button>
           </div>
         </div>

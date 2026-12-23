@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronRight, Loader2, LogOut, Plus, Send, X } from "lucide-react";
+import { ChevronRight, Loader2, Plus, Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { MayapLogo } from "@/features/mayap/ui/logo";
-import { avatar, btnGhost, btnPrimary, btnSecondary, card, chipRole, field, initials } from "@/features/mayap/ui/styles";
+import { Dialog, HeaderButton, Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import TopBar from "@/features/mayap/ui/top-bar";
+import { badge, card, chipRole, field, label, page, people, title } from "@/features/mayap/ui/styles";
 import { HeaderAccountMenu } from "@/features/mayap/app/account-menu";
 import RememberAccount from "@/features/mayap/auth/remember-account";
 import { signOutToLogin } from "@/features/mayap/auth/sign-out";
@@ -41,24 +42,16 @@ export default function WorkspacesClient({
   return (
     <div className="mayap min-h-dvh">
       <RememberAccount />
-      <header className="border-b border-my-line bg-my-ground">
-        <div className="mx-auto flex min-h-16 max-w-[880px] items-center justify-between gap-3 px-4 sm:px-6">
-          <MayapLogo size={32} />
-          <HeaderAccountMenu account={{ name: name ?? "", email }} isPlatformAdmin={isPlatformAdmin} />
-        </div>
-      </header>
+      <TopBar><HeaderAccountMenu account={{ name: name ?? "", email }} isPlatformAdmin={isPlatformAdmin} /></TopBar>
 
-      <main className="mx-auto flex max-w-[880px] flex-col gap-6 px-4 py-8 sm:px-6">
+      <main className={page}>
         <div className="flex items-center justify-between gap-3">
-          <h1 className="m-0 text-[28px] font-bold leading-[34px]">Workspaces</h1>
-          <button type="button" onClick={() => setRequestOpen(true)} className={btnPrimary} aria-label="Request a workspace">
-            <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
-            <span className="hidden sm:inline">Request a workspace</span>
-          </button>
+          <h1 className={title}>Workspaces</h1>
+          <HeaderButton primary label="Request a workspace" Icon={Plus} onClick={() => setRequestOpen(true)} />
         </div>
 
         {workspaces.length === 0 ? (
-          <p className={`${card} m-0 p-6 text-my-ink-mid`}>No workspaces yet.</p>
+          <p className={`${card} m-0 px-4 py-6 text-my-ink-muted`}>No workspaces.</p>
         ) : (
           <div className="flex flex-col gap-3">
             {workspaces.map((workspace) => (
@@ -73,14 +66,14 @@ export default function WorkspacesClient({
                 }}
                 className={`${card} flex min-h-[76px] items-center gap-4 px-4 py-3 text-my-ink no-underline hover:bg-my-sand ${opening && opening !== workspace.slug ? "opacity-50" : ""}`}
               >
-                <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-my-marigold font-my-display text-xl font-bold text-my-on-marigold">
+                <span className={`${badge} h-12 w-12 text-xl`}>
                   {workspace.name.trim()[0]?.toUpperCase() ?? "?"}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[17px] font-semibold">{workspace.name}</span>
+                  <span className="truncate font-semibold">{workspace.name}</span>
                   <span className="flex items-center gap-2 text-sm text-my-ink-muted">
                     <span className={chipRole[workspace.role]}>{roleLabel[workspace.role]}</span>
-                    {workspace.people} people
+                    {people(workspace.people)}
                   </span>
                 </span>
                 {opening === workspace.slug ? (
@@ -108,8 +101,7 @@ function RequestWorkspaceDialog({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
 
-  async function send(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function send() {
     if (state === "sending") return;
     setState("sending");
     setError("");
@@ -130,60 +122,19 @@ function RequestWorkspaceDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-my-scrim sm:items-center sm:p-6" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="request-title"
-        onClick={(event) => event.stopPropagation()}
-        className="flex w-full max-w-[480px] flex-col gap-6 rounded-t-[28px] bg-my-card p-6 shadow-my-sheet sm:rounded-[14px] sm:shadow-my-popover"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="request-title" className="m-0 text-[22px] font-bold leading-7">Request a workspace</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className={`${btnGhost} min-h-11 px-2.5`}>
-            <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        </div>
-        {state === "sent" ? (
-          <>
-            <p role="status" className="m-0 text-[17px]">Request sent. An admin will approve it.</p>
-            <div className="flex justify-end">
-              <button type="button" onClick={onClose} className={btnPrimary}>Done</button>
-            </div>
-          </>
-        ) : (
-          <form onSubmit={send} className="flex flex-col gap-6">
-            <div className="flex flex-col gap-4">
-              <label className="flex flex-col gap-2 font-semibold">
-                Workspace name
-                <input type="text" required minLength={2} maxLength={80} value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} className={`${field} font-normal`} placeholder="Youth Fellowship" />
-              </label>
-              <label className="flex flex-col gap-2 font-semibold">
-                Church
-                <input type="text" required minLength={2} maxLength={120} value={churchName} onChange={(event) => setChurchName(event.target.value)} className={`${field} font-normal`} placeholder="Church name" />
-              </label>
-              <label className="flex flex-col gap-2 font-semibold">
-                <span>What is it for? <span className="font-normal text-my-ink-muted">(optional)</span></span>
-                <textarea rows={2} maxLength={500} value={purpose} onChange={(event) => setPurpose(event.target.value)} className={`${field} py-3 font-normal`} />
-              </label>
-            </div>
-            <div className="flex flex-col gap-3">
-              {error ? <span role="alert" className="text-sm font-semibold text-my-danger">{error}</span> : <span className="text-sm text-my-ink-muted">An admin approves new workspaces.</span>}
-              <div className="flex justify-end gap-3">
-                <button type="button" onClick={onClose} className={btnSecondary}>
-                  <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                  Cancel
-                </button>
-                <button type="submit" disabled={state === "sending"} className={btnPrimary}>
-                  {state === "sending" ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Send className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />}
-                  Send request
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+  return state === "sent" ? (
+    <Dialog heading="Request sent" close="Close" onClose={onClose}>
+      <p role="status" className="m-0">An admin will approve it.</p>
+    </Dialog>
+  ) : (
+    <Dialog heading="Request a workspace" busy={state === "sending"} onClose={onClose} onSubmit={() => void send()} submit={<SubmitButton label="Send request" Icon={Send} busy={state === "sending"} />}>
+      <label className={label}>Workspace name<input type="text" required minLength={2} maxLength={80} value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} className={field} placeholder="Youth Fellowship" /></label>
+      <label className={label}>Church<input type="text" required minLength={2} maxLength={120} value={churchName} onChange={(event) => setChurchName(event.target.value)} className={field} placeholder="Church name" /></label>
+      <label className={label}>
+        <span>What is it for? <span className="font-normal text-my-ink-muted">(optional)</span></span>
+        <textarea rows={2} maxLength={500} value={purpose} onChange={(event) => setPurpose(event.target.value)} className={`${field} py-3`} />
+      </label>
+      <Problem text={error} />
+    </Dialog>
   );
 }

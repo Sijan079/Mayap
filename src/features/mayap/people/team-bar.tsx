@@ -1,11 +1,10 @@
 "use client";
 
-import { Loader2, UserPlus, X } from "lucide-react";
+import { CheckCheck, UserPlus, X } from "lucide-react";
 import { useState } from "react";
-import { btnGhost, btnPrimary, field } from "@/features/mayap/ui/styles";
+import { Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { btnGhost, field, icon } from "@/features/mayap/ui/styles";
 import type { TeamRecord } from "./people-types";
-
-const icon = "h-[18px] w-[18px]";
 
 type Props = { workspaceSlug: string; teams: TeamRecord[]; ids: string[]; total: number; onSelectAll: () => void; onClear: () => void; onAdded: (message: string) => void };
 
@@ -39,7 +38,7 @@ export default function TeamBar({ workspaceSlug, teams, ids, total, onSelectAll,
     <div role="region" aria-label="Selected people" className="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-3 rounded-[14px] border border-my-line bg-my-card p-3 shadow-my-popover sm:sticky sm:inset-x-auto sm:bottom-4">
       <div className="flex flex-wrap items-center gap-x-3">
         <span className="font-semibold">{ids.length} selected</span>
-        {ids.length < total ? <button type="button" onClick={onSelectAll} className={`${btnGhost} min-h-11 px-3`}>Select all {total}</button> : null}
+        {ids.length < total ? <button type="button" onClick={onSelectAll} className={`${btnGhost} min-h-11 px-3`}><CheckCheck className={icon} strokeWidth={1.75} aria-hidden="true" />Select all {total}</button> : null}
         <button type="button" onClick={onClear} aria-label="Clear selection" title="Clear selection" className={`${btnGhost} ml-auto min-h-11 w-11 !px-0`}><X className={icon} strokeWidth={1.75} aria-hidden="true" /></button>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3">
@@ -47,12 +46,9 @@ export default function TeamBar({ workspaceSlug, teams, ids, total, onSelectAll,
           <option value="">{teams.length ? "Choose team" : "No teams yet"}</option>
           {teams.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        <button type="button" disabled={!team || saving} onClick={() => void add()} className={btnPrimary}>
-          {saving ? <Loader2 className={`${icon} animate-spin`} aria-hidden="true" /> : <UserPlus className={icon} strokeWidth={1.75} aria-hidden="true" />}
-          {team ? `Add ${ids.length} to ${team.name}` : "Add to team"}
-        </button>
+        <SubmitButton label={team ? `Add ${ids.length} to ${team.name}` : "Add to team"} Icon={UserPlus} busy={saving} disabled={!team} onClick={() => void add()} />
       </div>
-      {error ? <p role="alert" className="m-0 font-semibold text-my-danger">{error}</p> : null}
+      <Problem text={error} />
     </div>
   );
 }

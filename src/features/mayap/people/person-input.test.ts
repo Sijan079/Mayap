@@ -61,9 +61,10 @@ export function runPersonInputTests() {
   if (unnoted.ok) assert.equal(unnoted.data.notes, null);
   assert.equal(create({ firstName: "A", lastName: "B", notes: "x".repeat(2001) }).ok, false);
 
-  // The row menu floats over the page: inside the table's scroll box it was cut off on lower rows.
+  // The row menu is a browser popover, shown over the page: inside the table's scroll box it was cut off on lower rows.
   const screen = readFileSync(join(process.cwd(), "src", "features", "mayap", "app", "people-screen.tsx"), "utf8");
-  assert.match(screen, /role="menu"[^>]*className="fixed /);
+  assert.match(screen, /<RowMenu /);
+  assert.match(readFileSync(join(process.cwd(), "src", "features", "mayap", "ui", "parts.tsx"), "utf8"), /popover="auto"/);
 
   // Page titles keep their buttons on the same row; the buttons shrink to icons instead of wrapping.
   assert.doesNotMatch(screen, /flex-wrap items-center (justify-(between|end) )?gap-[234]/);

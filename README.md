@@ -109,6 +109,28 @@ and email sign-in. Without the localhost allowlist entry, Supabase can return
 to the deployed Site URL instead. `supabase/config.toml` only configures the
 local Docker stack; it does not update hosted Auth settings.
 
+### Google Drive file picker
+
+On phones, **Add Google Drive file** (Events, Details) opens Google's file
+picker once these are set. Without them it asks for a pasted link.
+
+1. In the Google Cloud project used for sign-in, enable the **Google Picker
+   API** and add the `drive.file` scope under **Google Auth Platform → Data
+   Access**.
+2. Create an **OAuth client** of type Web application. Under Authorized
+   JavaScript origins add `http://localhost:3000` and the deployed address. No
+   redirect URI or secret is needed.
+3. Create an **API key**. Limit it to the Google Picker API and to these
+   websites: `http://localhost:3000/*`, the deployed address with `/*`, and
+   `https://docs.google.com/*`.
+4. Put both in `.env.local` and in the hosting settings, then restart or
+   redeploy:
+
+   ```env
+   NEXT_PUBLIC_GOOGLE_PICKER_CLIENT_ID="your-picker-client-id"
+   NEXT_PUBLIC_GOOGLE_PICKER_API_KEY="your-picker-api-key"
+   ```
+
 ### Docker Supabase Auth
 
 Use this mode when the app, database, API, and authentication should all run

@@ -59,7 +59,7 @@ export default function AccountMenu({ account, collapsed }: { account: AccountIn
         <div
           role="menu"
           aria-label="Account"
-          className={`absolute bottom-full z-50 mb-2 flex w-[260px] flex-col gap-1 rounded-[14px] border border-my-line bg-my-card p-2 shadow-my-sheet ${collapsed ? "left-0" : "inset-x-0 w-auto"}`}
+          className={`absolute bottom-full z-50 mb-2 flex w-[260px] flex-col gap-1 rounded-[14px] border border-my-line bg-my-card p-2 shadow-my-popover ${collapsed ? "left-0" : "inset-x-0 w-auto"}`}
         >
           <div className="flex items-center gap-3 px-2 py-2">
             <AccountAvatar account={account} size={40} />
@@ -130,7 +130,7 @@ export function HeaderAccountMenu({ account, isPlatformAdmin, showWorkspaces = f
         <AccountAvatar account={account} />
       </button>
       {open ? (
-        <div role="menu" aria-label="Account" className="absolute right-0 top-full z-50 mt-2 flex w-[260px] flex-col gap-1 rounded-[14px] border border-my-line bg-my-card p-2 shadow-my-sheet">
+        <div role="menu" aria-label="Account" className="absolute right-0 top-full z-50 mt-2 flex w-[260px] flex-col gap-1 rounded-[14px] border border-my-line bg-my-card p-2 shadow-my-popover">
           <div className="flex min-w-0 flex-col px-3 py-2">
             <span className="truncate font-semibold text-my-ink">{account.name || account.email}</span>
             {account.name ? <span className="truncate text-sm text-my-ink-muted">{account.email}</span> : null}

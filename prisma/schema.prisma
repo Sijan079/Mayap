@@ -279,6 +279,8 @@ model Workspace {
   errorNotifications ErrorNotification[]
   formatterConversions FormatterConversion[]
   churchEvents ChurchEvent[]
+  eventTypes EventType[]
+  eventDates EventDate[]
   posts Post[]
   siteSettings SiteSettings?
   sitePages SitePage[]
@@ -887,6 +889,7 @@ model Person {
   serviceAssignments ServiceServantAssignment[]
   blockPeople     BlockPerson[]
   fieldValues     PersonFieldValue[]
+  attendance      Attendance[]
 
   @@index([workspaceId, status, lastName, firstName])
 }
@@ -1334,4 +1337,59 @@ model WorkspaceRequest {
 
   @@index([requesterId, status])
   @@index([status, createdAt])
+}
+
+// Attendance. A type is a workspace's own list (Sunday School, Prayer Time). An event is one date of a type,
+// taken by one checker, a workspace member with a login. No Attendance row means unmarked.
+model EventType {
+  id          String   @id @default(uuid())
+  workspaceId String
+  name        String
+  nameKey     String
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  dates     EventDate[]
+
+  @@unique([workspaceId, nameKey])
+}
+
+model EventDate {
+  id              String    @id @default(uuid())
+  workspaceId     String
+  typeId          String
+  date            DateTime  @db.Date
+  checkerUserId   String
+  // Dates made together by a weekly repeat share this.
+  seriesId        String?
+  cancelledAt     DateTime?
+  finishedAt      DateTime?
+  // Optional, filled in after the event is made. files is a list of { name, url } Google Drive links.
+  title           String    @default("")
+  details         String    @default("")
+  files           Json      @default("[]")
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+
+  workspace  Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  type       EventType    @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  attendance Attendance[]
+
+  @@index([workspaceId, date])
+  @@index([seriesId, date])
+}
+
+model Attendance {
+  eventDateId    String
+  personId       String
+  present        Boolean
+  markedByUserId String?
+  markedAt       DateTime @default(now()) @updatedAt
+
+  eventDate EventDate @relation(fields: [eventDateId], references: [id], onDelete: Cascade)
+  person    Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@id([eventDateId, personId])
+  @@index([personId])
 }

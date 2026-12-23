@@ -1,8 +1,9 @@
 "use client";
 
-import { Loader2, Save, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import { btnPrimary, btnSecondary, field as control } from "@/features/mayap/ui/styles";
+import { Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { btnSecondary, field as control, icon, label } from "@/features/mayap/ui/styles";
 import { FIELD_TYPES, FIELD_TYPE_LABELS, type FieldType } from "./person-fields";
 import type { PersonFieldRecord } from "./people-types";
 
@@ -37,7 +38,7 @@ export default function FieldEditor({ workspaceSlug, existing, onCancel, onSaved
 
   return (
     <div role="group" aria-label={existing ? "Edit field" : "Add field"} className="flex flex-col gap-4 rounded-[14px] border border-my-line bg-my-ground p-4">
-      <label className="flex flex-col gap-2 font-semibold">Field name
+      <label className={label}>Field name
         <input
           type="text"
           maxLength={40}
@@ -49,29 +50,26 @@ export default function FieldEditor({ workspaceSlug, existing, onCancel, onSaved
             event.preventDefault();
             void save();
           }}
-          className={`${control} font-normal`}
+          className={control}
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-2 font-semibold">Type
-          <select value={type} disabled={Boolean(existing)} onChange={(event) => setType(event.target.value as FieldType)} className={`${control} font-normal disabled:text-my-disabled`}>
+        <label className={label}>Type
+          <select value={type} disabled={Boolean(existing)} onChange={(event) => setType(event.target.value as FieldType)} className={control}>
             {FIELD_TYPES.map((value) => <option key={value} value={value}>{FIELD_TYPE_LABELS[value]}</option>)}
           </select>
         </label>
-        <label className="flex flex-col gap-2 font-semibold">Visible to
-          <select value={adminOnly ? "admins" : "everyone"} onChange={(event) => setAdminOnly(event.target.value === "admins")} className={`${control} font-normal`}>
+        <label className={label}>Visible to
+          <select value={adminOnly ? "admins" : "everyone"} onChange={(event) => setAdminOnly(event.target.value === "admins")} className={control}>
             <option value="everyone">Everyone</option>
             <option value="admins">Admins only</option>
           </select>
         </label>
       </div>
-      {error ? <span role="alert" className="text-sm font-semibold text-my-danger">{error}</span> : null}
+      <Problem text={error} />
       <div className="flex justify-end gap-3">
-        <button type="button" onClick={onCancel} className={btnSecondary}><X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />Cancel</button>
-        <button type="button" disabled={saving || !name.trim()} onClick={() => void save()} className={btnPrimary}>
-          {saving ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Save className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />}
-          {existing ? "Save" : "Add"}
-        </button>
+        <button type="button" onClick={onCancel} className={btnSecondary}><X className={icon} strokeWidth={1.75} aria-hidden="true" />Cancel</button>
+        <SubmitButton label={existing ? "Save" : "Add"} {...(existing ? {} : { Icon: Plus })} busy={saving} disabled={!name.trim()} onClick={() => void save()} />
       </div>
     </div>
   );

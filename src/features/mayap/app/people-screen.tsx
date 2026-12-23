@@ -1,8 +1,9 @@
 "use client";
 
-import { Archive, ArrowLeft, ChevronLeft, ChevronRight, Download, EllipsisVertical, Pencil, Plus, RotateCcw, Search, Upload } from "lucide-react";
+import { Archive, Download, Pencil, Plus, Search, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { avatar, btnGhost, btnPrimary, btnSecondary, card, field, initials } from "@/features/mayap/ui/styles";
+import { BackLink, Dialog, FloatingAdd, HeaderButton, Pager, Problem, RestoreButton, RowMenu, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { avatar, card, count, field, heading, initials, page as pageStyle, tableHead, title } from "@/features/mayap/ui/styles";
 import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamRecord } from "@/features/mayap/people/people-types";
 import { pageWindow } from "@/features/mayap/people/people-view";
 import PersonDialog from "@/features/mayap/people/person-dialog";
@@ -12,7 +13,6 @@ import ExportDialog from "@/features/mayap/people/export-dialog";
 
 // People through the workspace API: add, edit, archive and restore.
 
-const icon = "h-[18px] w-[18px]";
 const ARCHIVED_TAB = "__archived";
 
 type Props = { workspaceSlug: string; initial: PeopleListResult; teams: TeamRecord[] };
@@ -25,7 +25,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<PersonListItem | null>(null);
   const [dialog, setDialog] = useState<{ id?: string } | null>(null);
-  const [menu, setMenu] = useState<{ id: string; top: number; right: number } | null>(null);
+  const [archiving, setArchiving] = useState<PersonListItem | null>(null);
   const [reload, setReload] = useState(0);
   const [everyone, setEveryone] = useState(initial.total);
   const [actionFailed, setActionFailed] = useState(false);
@@ -66,30 +66,9 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
     };
   }, [workspaceSlug, query, teamId, archivedView, page, initial.pageSize, reload]);
 
-  // The menu is placed on the screen, not in the table, so it closes when the page moves under it.
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
-    globalThis.addEventListener("scroll", close, true);
-    globalThis.addEventListener("resize", close);
-    globalThis.addEventListener("keydown", onKey);
-    return () => {
-      globalThis.removeEventListener("scroll", close, true);
-      globalThis.removeEventListener("resize", close);
-      globalThis.removeEventListener("keydown", onKey);
-    };
-  }, [menu]);
-  function toggleMenu(id: string, button: HTMLElement) {
-    const box = button.getBoundingClientRect();
-    const height = 116;
-    const top = box.bottom + height > globalThis.innerHeight ? box.top - height : box.bottom;
-    setMenu(menu?.id === id ? null : { id, top, right: document.documentElement.clientWidth - box.right });
-  }
-
   const base = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/people`;
   async function archive(id: string, archived: boolean) {
-    setMenu(null);
+    setArchiving(null);
     setActionFailed(false);
     try {
       const response = await fetch(`${base}/${encodeURIComponent(id)}/${archived ? "archive" : "restore"}`, { method: "POST" });
@@ -105,12 +84,21 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
     setOpen(null);
     setReload((value) => value + 1);
   };
-  const dialogEl = dialog ? <PersonDialog workspaceSlug={workspaceSlug} teams={teams} personId={dialog.id} onClose={() => setDialog(null)} onSaved={saved} /> : null;
+  const dialogEl = (
+    <>
+      {dialog ? <PersonDialog workspaceSlug={workspaceSlug} teams={teams} personId={dialog.id} onClose={() => setDialog(null)} onSaved={saved} /> : null}
+      {archiving ? (
+        <Dialog heading={`Archive ${archiving.name}?`} onClose={() => setArchiving(null)} onSubmit={() => void archive(archiving.id, true)} submit={<SubmitButton label="Archive" Icon={Archive} />}>
+          <p className="m-0 text-my-ink-mid">Hidden from People. Data is kept.</p>
+        </Dialog>
+      ) : null}
+    </>
+  );
 
   if (open) {
     return (
       <>
-        <PersonDetail workspaceSlug={workspaceSlug} person={open} canEdit={canEdit} onBack={() => setOpen(null)} onEdit={() => setDialog({ id: open.id })} onArchive={() => void archive(open.id, true)} reload={reload} />
+        <PersonDetail workspaceSlug={workspaceSlug} person={open} canEdit={canEdit} onBack={() => setOpen(null)} onEdit={() => setDialog({ id: open.id })} onArchive={() => setArchiving(open)} problem={actionFailed ? "Could not save the change. Try again." : ""} reload={reload} />
         {dialogEl}
       </>
     );
@@ -141,22 +129,22 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
     }
     tick(ids, true);
   }
-  const window = pageWindow(result.page, result.pageSize, result.total);
+  const shown = pageWindow(result.page, result.pageSize, result.total);
   const hasNext = result.page * result.pageSize < result.total;
   const tabs = [{ id: "", name: "All" }, ...teams.map((team) => ({ id: team.id, name: team.name })), { id: "none", name: "No team" }, ...(canEdit ? [{ id: ARCHIVED_TAB, name: "Archived" }] : [])];
+  const more = (person: PersonListItem) => (
+    <RowMenu name={person.name} actions={[{ label: "Edit", Icon: Pencil, run: () => setDialog({ id: person.id }) }, { label: "Archive", Icon: Archive, run: () => setArchiving(person) }]} />
+  );
 
   return (
     <>
-    <main className="@container mx-auto flex max-w-[1080px] flex-col gap-5 px-4 py-6 sm:px-8 sm:py-8">
+    <main className={`${pageStyle} pb-24 sm:pb-8`}>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="m-0 flex shrink-0 items-baseline gap-2 whitespace-nowrap text-[28px] font-bold leading-[34px]">
-          People <span className="font-my-sans text-lg font-semibold text-my-ink-muted">{everyone}</span>
-        </h1>
-        <div className="flex shrink-0 items-center gap-2">
-          {/* One row with the title: Import and Export lose their names first, then Add. On phones Add is the floating button. */}
-          {result.canImport ? <button type="button" onClick={() => setImporting(true)} aria-label="Import" title="Import" className={`${btnSecondary} whitespace-nowrap @max-[559px]:w-12 @max-[559px]:px-0`}><Upload className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Import</span></button> : null}
-          {result.canExport ? <button type="button" onClick={() => setExporting(true)} aria-label="Export" title="Export" className={`${btnSecondary} whitespace-nowrap @max-[559px]:w-12 @max-[559px]:px-0`}><Download className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Export</span></button> : null}
-          {canCreate ? <button type="button" onClick={() => setDialog({})} aria-label="Add person" className={`${btnPrimary} whitespace-nowrap max-sm:hidden @max-[419px]:w-12 @max-[419px]:px-0`}><Plus className={icon} strokeWidth={2} aria-hidden="true" /><span className="@max-[419px]:sr-only">Add person</span></button> : null}
+        <h1 className={`${title} flex items-baseline gap-2`}>People <span className={count}>{everyone}</span></h1>
+        <div className="flex shrink-0 items-center gap-3">
+          {result.canImport ? <HeaderButton label="Import" Icon={Upload} onClick={() => setImporting(true)} /> : null}
+          {result.canExport ? <HeaderButton label="Export" Icon={Download} onClick={() => setExporting(true)} /> : null}
+          {canCreate ? <HeaderButton primary phone={false} label="Add person" Icon={Plus} onClick={() => setDialog({})} /> : null}
         </div>
       </div>
 
@@ -166,31 +154,18 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
         <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search people" className={`${field} pl-11`} />
       </label>
 
-      <div role="tablist" aria-label="Teams" className="-mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id || "all"}
-            type="button"
-            role="tab"
-            aria-selected={teamId === tab.id}
-            onClick={() => { setTeamId(tab.id); setPage(1); }}
-            className={`min-h-11 shrink-0 rounded-full px-4 font-semibold ${teamId === tab.id ? "bg-my-brand-tint text-my-brand" : "text-my-ink-mid hover:bg-my-sand"}`}
-          >
-            {tab.name}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Teams" items={tabs} value={teamId} onChange={(id) => { setTeamId(id); setPage(1); }} />
 
       {notice ? <p role="status" className="m-0 font-semibold text-my-brand">{notice}</p> : null}
-      {failed ? <p role="alert" className="m-0 text-my-ink-mid">Could not load people.</p> : null}
-      {actionFailed ? <p role="alert" className="m-0 font-semibold text-my-danger">Could not save the change. Try again.</p> : null}
+      <Problem text={failed ? "Could not load people. Check your connection." : ""} />
+      <Problem text={actionFailed ? "Could not save the change. Try again." : ""} />
 
       {/* Phone: a list entry per person. */}
-      <ul className={`${card} m-0 list-none divide-y divide-my-line p-0 sm:hidden`}>
+      <ul className={`${card} m-0 list-none divide-y divide-my-line overflow-hidden p-0 sm:hidden`}>
         {people.map((person) => (
-          <li key={person.id} className="flex items-center">
+          <li key={person.id} className={`relative flex items-center ${archivedView ? "" : "hover:bg-my-sand"}`}>
             {selectable ? (
-              <label className="flex min-h-16 shrink-0 cursor-pointer items-center pl-4 pr-1">
+              <label className="relative z-10 flex min-h-16 shrink-0 cursor-pointer items-center pl-4 pr-1">
                 <input type="checkbox" aria-label={`Select ${person.name}`} checked={picked.has(person.id)} onChange={(event) => tick([person.id], event.target.checked)} className="h-5 w-5 accent-my-brand" />
               </label>
             ) : null}
@@ -198,18 +173,18 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
               <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3">
                 <span className={`${avatar} h-10 w-10 text-sm`}>{initials(person.name)}</span>
                 <span className="min-w-0 flex-1 truncate font-semibold">{person.name}</span>
-                <button type="button" aria-label={`Restore ${person.name}`} title="Restore" onClick={() => void archive(person.id, false)} className={`${btnSecondary} h-12 w-12 !px-0`}><RotateCcw className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></button>
+                <RestoreButton name={person.name} onClick={() => void archive(person.id, false)} />
               </div>
             ) : (
-              <button type="button" onClick={() => setOpen(person)} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
+              <button type="button" onClick={() => setOpen(person)} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left after:absolute after:inset-0">
                 <span className={`${avatar} h-10 w-10 text-sm`}>{initials(person.name)}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{person.name}</span>
                   <span className="truncate text-sm text-my-ink-muted">{person.team}</span>
                 </span>
-                <ChevronRight className="h-5 w-5 text-my-ink-muted" aria-hidden="true" />
               </button>
             )}
+            {canEdit && !archivedView ? <span className="pr-1">{more(person)}</span> : null}
           </li>
         ))}
         {people.length === 0 ? <li className="px-4 py-6 text-my-ink-muted">No people.</li> : null}
@@ -218,7 +193,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
       {/* Large screens: a table, Name left-aligned, every other column centred. */}
       <div className={`${card} relative hidden overflow-x-auto sm:block`}>
         <table className="w-full border-collapse">
-          <thead className="bg-my-sand text-sm font-semibold text-my-ink-mid">
+          <thead className={tableHead}>
             <tr>
               <th scope="col" className="px-4 py-3 text-left">
                 <span className="flex items-center gap-3">
@@ -234,14 +209,14 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
           </thead>
           <tbody>
             {people.map((person) => (
-              <tr key={person.id} className="group border-t border-my-line hover:bg-my-sand">
+              <tr key={person.id} className={`group relative border-t border-my-line ${archivedView ? "" : "hover:bg-my-sand"}`}>
                 <td className="px-4 py-3">
                   <span className="flex items-center gap-3">
-                  {selectable ? <input type="checkbox" aria-label={`Select ${person.name}`} checked={picked.has(person.id)} onChange={(event) => tick([person.id], event.target.checked)} className="h-5 w-5 shrink-0 accent-my-brand" /> : null}
+                  {selectable ? <input type="checkbox" aria-label={`Select ${person.name}`} checked={picked.has(person.id)} onChange={(event) => tick([person.id], event.target.checked)} className="relative z-10 h-5 w-5 shrink-0 accent-my-brand" /> : null}
                   {archivedView ? (
                     <span className="flex min-h-10 items-center gap-3 whitespace-nowrap font-semibold text-my-ink"><span className={`${avatar} h-9 w-9 text-sm`}>{initials(person.name)}</span>{person.name}</span>
                   ) : (
-                    <button type="button" onClick={() => setOpen(person)} className="flex min-h-10 items-center gap-3 whitespace-nowrap text-left font-semibold text-my-ink">
+                    <button type="button" onClick={() => setOpen(person)} className="flex min-h-10 items-center gap-3 whitespace-nowrap text-left font-semibold text-my-ink after:absolute after:inset-0">
                       <span className={`${avatar} h-9 w-9 text-sm`}>{initials(person.name)}</span>
                       {person.name}
                     </button>
@@ -251,16 +226,8 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
                 <td className="whitespace-nowrap px-4 py-3 text-center">{person.team}</td>
                 <td className="hidden whitespace-nowrap px-4 py-3 text-center lg:table-cell">{person.status}</td>
                 <td className="hidden whitespace-nowrap px-4 py-3 text-center text-my-ink-mid lg:table-cell">{person.added}</td>
-                <td className="sticky right-0 bg-my-card px-2 py-3 text-center group-hover:bg-my-sand">
-                  {canEdit ? (
-                    archivedView ? (
-                      <button type="button" aria-label={`Restore ${person.name}`} title="Restore" onClick={() => void archive(person.id, false)} className={`${btnGhost} min-h-11 whitespace-nowrap px-2.5`}><RotateCcw className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />Restore</button>
-                    ) : (
-                      <button type="button" aria-haspopup="menu" aria-expanded={menu?.id === person.id} aria-label={`Actions for ${person.name}`} onClick={(event) => toggleMenu(person.id, event.currentTarget)} className={`${btnGhost} min-h-11 px-2.5`}>
-                          <EllipsisVertical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                        </button>
-                    )
-                  ) : null}
+                <td className={`sticky right-0 z-10 bg-my-card bg-clip-padding px-2 py-3 text-center ${archivedView ? "" : "group-hover:bg-my-sand"}`}>
+                  {canEdit ? (archivedView ? <RestoreButton name={person.name} onClick={() => void archive(person.id, false)} /> : more(person)) : null}
                 </td>
               </tr>
             ))}
@@ -269,25 +236,9 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-sm text-my-ink-muted">
-        <span>{window.from} to {window.to} of {result.total}</span>
-        <span className="flex gap-2">
-          <button type="button" disabled={result.page <= 1} onClick={() => setPage(result.page - 1)} className={`${btnSecondary} min-h-11 px-3`} aria-label="Previous"><ChevronLeft className="h-5 w-5" aria-hidden="true" /><span className="hidden sm:inline">Previous</span></button>
-          <button type="button" disabled={!hasNext} onClick={() => setPage(result.page + 1)} className={`${btnSecondary} min-h-11 px-3`} aria-label="Next"><span className="hidden sm:inline">Next</span><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
-        </span>
-      </div>
+      {result.total > 0 ? <Pager from={shown.from} to={shown.to} total={result.total} previous={result.page > 1 ? () => setPage(result.page - 1) : undefined} next={hasNext ? () => setPage(result.page + 1) : undefined} /> : null}
 
-      {/* Phone: the frequent action sits bottom right, above the tab bar. */}
-      {canCreate && picked.size === 0 ? (
-        <button
-          type="button"
-          onClick={() => setDialog({})}
-          aria-label="Add person"
-          className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-4 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-my-brand text-my-on-brand shadow-my-popover sm:hidden"
-        >
-          <Plus className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
-        </button>
-      ) : null}
+      {canCreate && picked.size === 0 ? <FloatingAdd label="Add person" onClick={() => setDialog({})} /> : null}
       {selectable && picked.size > 0 ? (
         <TeamBar
           workspaceSlug={workspaceSlug}
@@ -303,12 +254,6 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
       {exporting ? <ExportDialog workspaceSlug={workspaceSlug} query={new URLSearchParams({ search: query.trim(), ...(archivedView ? { archived: "1" } : { teamId }) }).toString()} count={result.total} onClose={() => setExporting(false)} /> : null}
       {dialogEl}
     </main>
-    {menu ? (
-      <div role="menu" style={{ top: menu.top, right: menu.right }} className="fixed z-40 flex w-44 flex-col gap-1 rounded-[14px] border border-my-line bg-my-card p-2 text-left shadow-my-popover">
-        <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog({ id: menu.id }); }} className="flex min-h-11 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink hover:bg-my-sand"><Pencil className={icon} strokeWidth={1.75} aria-hidden="true" />Edit</button>
-        <button type="button" role="menuitem" onClick={() => void archive(menu.id, true)} className="flex min-h-11 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink hover:bg-my-sand"><Archive className={icon} strokeWidth={1.75} aria-hidden="true" />Archive</button>
-      </div>
-    ) : null}
     </>
   );
 }
@@ -319,7 +264,7 @@ function fieldText(type: string, value: string) {
   return value;
 }
 
-function PersonDetail({ workspaceSlug, person, canEdit, onBack, onEdit, onArchive, reload }: { workspaceSlug: string; person: PersonListItem; canEdit: boolean; onBack: () => void; onEdit: () => void; onArchive: () => void; reload: number }) {
+function PersonDetail({ workspaceSlug, person, canEdit, onBack, onEdit, onArchive, problem, reload }: { workspaceSlug: string; person: PersonListItem; canEdit: boolean; onBack: () => void; onEdit: () => void; onArchive: () => void; problem: string; reload: number }) {
   const [detail, setDetail] = useState<PersonDetailRecord | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -339,48 +284,45 @@ function PersonDetail({ workspaceSlug, person, canEdit, onBack, onEdit, onArchiv
 
   // [label, value, key]: a workspace's own field may share a label, so rows are keyed by id.
   const details: [string, string, string?][] = [
-    ["Team", person.team],
-    ["Status", person.status],
     ...(detail?.phone ? [["Phone", detail.phone] as [string, string]] : []),
     ...(detail?.email ? [["Email", detail.email] as [string, string]] : []),
     ...(detail?.birthday ? [["Birthday", detail.birthday] as [string, string]] : []),
     ...(detail?.fields.filter((item) => item.value).map((item): [string, string, string] => [item.name, fieldText(item.type, item.value), item.id]) ?? []),
     ["Added", person.added],
-    ...(detail?.notes ? [["Notes", detail.notes] as [string, string]] : []),
   ];
   const actions = canEdit ? (
-    <span className="flex shrink-0 gap-2">
-      <button type="button" onClick={onArchive} aria-label="Archive" title="Archive" className={`${btnSecondary} @max-[639px]:w-12 @max-[639px]:px-0`}><Archive className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[639px]:sr-only">Archive</span></button>
-      <button type="button" onClick={onEdit} aria-label="Edit" title="Edit" className={`${btnPrimary} @max-[559px]:w-12 @max-[559px]:px-0`}><Pencil className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Edit</span></button>
+    <span className="flex shrink-0 gap-3">
+      <HeaderButton label="Archive" Icon={Archive} onClick={onArchive} />
+      <HeaderButton primary label="Edit" Icon={Pencil} onClick={onEdit} />
     </span>
   ) : null;
+  const cell = (name: string, value: string, key: string, all = false) => (
+    <div key={key} className={`flex min-w-0 flex-col gap-1 ${all ? "col-span-full" : ""}`}>
+      <dt className="text-sm text-my-ink-muted">{name}</dt>
+      <dd className="m-0 whitespace-pre-wrap break-words">{value}</dd>
+    </div>
+  );
   return (
-    <main className="@container mx-auto flex max-w-[880px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
+    <main className={pageStyle}>
       {/* Narrow: the actions sit in the top row and the name gets a line of its own. */}
       <div className="flex min-h-12 items-center justify-between gap-3">
-        <button type="button" onClick={onBack} className={`${btnGhost} px-3`}>
-          <ArrowLeft className={icon} strokeWidth={1.75} aria-hidden="true" />People
-        </button>
+        <BackLink label="People" onClick={onBack} />
         <span className="hidden @max-[479px]:flex">{actions}</span>
       </div>
       <div className="flex items-center gap-4 @max-[479px]:flex-col @max-[479px]:gap-3 @max-[479px]:text-center">
         <span className={`${avatar} h-16 w-16 text-xl`}>{initials(person.name)}</span>
         <div className="flex min-w-0 flex-1 flex-col gap-1 @max-[479px]:flex-none">
-          <h1 className="m-0 text-[28px] font-bold leading-[34px]">{person.name}</h1>
+          <h1 className={`${title} !whitespace-normal break-words`}>{person.name}</h1>
           <span className="text-my-ink-mid">{person.team} · {person.status}</span>
         </div>
         <span className="flex @max-[479px]:hidden">{actions}</span>
       </div>
-      {failed ? <p role="alert" className="m-0 text-my-ink-mid">Could not load this person.</p> : null}
+      <Problem text={failed ? "Could not load this person. Go back and try again." : problem} />
       <section className={`${card} p-4 sm:p-6`}>
-        <h2 className="m-0 mb-3 text-[22px] font-bold leading-7">Details</h2>
-        <dl className="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-[160px_1fr]">
-          {details.map(([label, value, key]) => (
-            <div key={key ?? label} className="contents">
-              <dt className="text-sm font-semibold text-my-ink-muted sm:text-base sm:font-normal">{label}</dt>
-              <dd className="m-0 mb-2 whitespace-pre-wrap break-words sm:mb-0">{value}</dd>
-            </div>
-          ))}
+        <h2 className={`${heading} mb-4`}>Details</h2>
+        <dl className="m-0 grid gap-x-8 gap-y-5 @min-[560px]:grid-cols-2 @min-[860px]:grid-cols-3">
+          {details.map(([name, value, key]) => cell(name, value, key ?? name))}
+          {detail?.notes ? cell("Notes", detail.notes, "notes", true) : null}
         </dl>
       </section>
     </main>

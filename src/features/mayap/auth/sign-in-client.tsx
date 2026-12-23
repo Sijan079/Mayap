@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronRight, CircleAlert, Clock3, Loader2, Mail } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Clock3, Loader2, Mail, RotateCw, Send } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getAuthRedirectUrl, safeNextPath } from "@/lib/auth-redirect";
 import { MayapLogo } from "@/features/mayap/ui/logo";
-import { avatar, btnGhost, btnPrimary, btnSecondary, card, field, initials } from "@/features/mayap/ui/styles";
+import { Problem } from "@/features/mayap/ui/parts";
+import { avatar, btnGhost, btnPrimary, btnSecondary, card, field, icon, initials, label, title } from "@/features/mayap/ui/styles";
 import { firstName, LAST_ACCOUNT_KEY, parseLastAccount, type LastAccount } from "./last-account";
 
 type View = "continue" | "other" | "sent" | "expired";
@@ -93,10 +94,10 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
         <MayapLogo size={40} />
       </Link>
 
-      <div className={`${card} flex w-full max-w-[440px] flex-col gap-6 p-6 text-center sm:p-10`}>
+      <div className={`${card} flex w-full max-w-[440px] flex-col gap-6 p-6 text-center sm:p-8`}>
         {view === "continue" && account ? (
           <>
-            <h1 className="m-0 text-[28px] font-semibold leading-9">Sign in</h1>
+            <h1 className={`${title} !whitespace-normal`}>Sign in</h1>
             <button
               type="button"
               disabled={busy}
@@ -110,12 +111,13 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
                 <span className={`${avatar} h-11 w-11`}>{initials(account.name ?? account.email)}</span>
               )}
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[17px] font-semibold">Continue as {firstName(account)}</span>
+                <span className="font-semibold">Continue as {firstName(account)}</span>
                 <span className="truncate text-sm text-my-ink-muted">{account.email}</span>
               </span>
               {busy ? <Loader2 className="h-5 w-5 animate-spin text-my-ink-mid" aria-hidden="true" /> : <ChevronRight className="h-5 w-5 text-my-ink-mid" aria-hidden="true" />}
             </button>
             <button type="button" className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}>
+              <ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />
               Use another account
             </button>
           </>
@@ -123,7 +125,7 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
 
         {view === "other" ? (
           <>
-            <h1 className="m-0 text-[28px] font-semibold leading-9">Sign in</h1>
+            <h1 className={`${title} !whitespace-normal`}>Sign in</h1>
             <button type="button" disabled={busy} onClick={() => void google()} className={`${btnSecondary} w-full gap-3`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- static brand file */}
               <img src="/brand/google-g.svg" alt="" width={20} height={20} />
@@ -135,7 +137,7 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
               <span className="h-px flex-1 bg-my-line" />
             </div>
             <form onSubmit={submitEmail} className="flex flex-col gap-4 text-left">
-              <label className="flex flex-col gap-2 font-semibold">
+              <label className={label}>
                 Email
                 <input
                   type="email"
@@ -145,16 +147,16 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com"
-                  className={`${field} font-normal`}
+                  className={field}
                 />
               </label>
               <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
-                {busy ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Mail className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />}
+                {busy ? <Loader2 className={`${icon} animate-spin`} aria-hidden="true" /> : <Mail className={icon} strokeWidth={1.75} aria-hidden="true" />}
                 Email me a sign-in link
               </button>
             </form>
             {account ? (
-              <button type="button" className={btnGhost} onClick={() => { setView("continue"); setMessage(""); }}>Back</button>
+              <button type="button" className={btnGhost} onClick={() => { setView("continue"); setMessage(""); }}><ChevronLeft className={icon} strokeWidth={1.75} aria-hidden="true" />Back</button>
             ) : null}
           </>
         ) : null}
@@ -165,14 +167,15 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
               <Mail className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div className="flex flex-col gap-2">
-              <h1 className="m-0 text-[28px] font-semibold leading-9">Check your email</h1>
+              <h1 className={`${title} !whitespace-normal`}>Check your email</h1>
               <p className="m-0 text-my-ink-mid">We sent a sign-in link to <strong className="text-my-ink">{sentTo}</strong>.</p>
             </div>
             <div className="flex flex-col gap-2">
               <button type="button" disabled={busy || secondsLeft > 0} onClick={() => void sendLink(sentTo)} className={`${btnSecondary} w-full`}>
+                <RotateCw className={icon} strokeWidth={1.75} aria-hidden="true" />
                 {secondsLeft > 0 ? `Resend link in 0:${String(secondsLeft).padStart(2, "0")}` : "Resend link"}
               </button>
-              <button type="button" className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}>Use another email</button>
+              <button type="button" className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}><ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />Use another email</button>
             </div>
           </>
         ) : null}
@@ -183,26 +186,22 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
               <Clock3 className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div className="flex flex-col gap-2">
-              <h1 className="m-0 text-[28px] font-semibold leading-9">This link has expired</h1>
+              <h1 className={`${title} !whitespace-normal`}>This link has expired</h1>
               <p className="m-0 text-my-ink-mid">Each sign-in link works once, for a short time.</p>
             </div>
             <div className="flex flex-col gap-2">
               {account ? (
-                <button type="button" disabled={busy} onClick={() => continueAs(account)} className={`${btnPrimary} w-full`}>Send a new link</button>
+                <button type="button" disabled={busy} onClick={() => continueAs(account)} className={`${btnPrimary} w-full`}><Send className={icon} strokeWidth={1.75} aria-hidden="true" />Send a new link</button>
               ) : null}
               <button type="button" className={account ? btnGhost : `${btnPrimary} w-full`} onClick={() => { setView("other"); setMessage(""); }}>
+                <ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />
                 Sign in another way
               </button>
             </div>
           </>
         ) : null}
 
-        {message ? (
-          <p role="alert" className="m-0 flex items-start gap-2 rounded-[10px] bg-my-danger-wash px-3 py-2.5 text-left text-my-danger">
-            <CircleAlert className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            {message}
-          </p>
-        ) : null}
+        <Problem text={message} />
       </div>
     </main>
   );

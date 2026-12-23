@@ -136,6 +136,13 @@ body:has(.mayap) {
   box-shadow: none;
 }
 
+.mayap input:disabled,
+.mayap select:disabled,
+.mayap textarea:disabled {
+  background-color: var(--my-sand);
+  color: var(--my-disabled);
+}
+
 .mayap :focus-visible {
   outline: 3px solid var(--my-brand);
   outline-offset: 2px;
@@ -149,6 +156,31 @@ body:has(.mayap) {
 @media (min-width: 640px) {
   .mayap-tabbar-space {
     padding-bottom: 0;
+  }
+}
+
+/* The page behind an open sheet stays still on phones. */
+@media (max-width: 639px) {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+/* Google's file picker has a fixed desktop size of its own; on phones it fills the screen. */
+@media (max-width: 639px) {
+  .picker-dialog {
+    /* Google places it at the top of the page, out of sight once the page is scrolled. */
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    border: 0 !important;
+  }
+
+  .picker-dialog-content,
+  .picker-dialog-frame {
+    width: 100% !important;
+    height: 100% !important;
   }
 }
 

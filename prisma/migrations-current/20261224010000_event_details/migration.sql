@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "EventDate" ADD COLUMN     "details" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "files" JSONB NOT NULL DEFAULT '[]',
+ADD COLUMN     "title" TEXT NOT NULL DEFAULT '';
