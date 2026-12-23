@@ -9,6 +9,9 @@ import { planFieldValues } from "./person-fields";
 import type { ExportColumn } from "./person-export";
 import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamsResult } from "./people-types";
 
+// Teams people can be in now. An archived team keeps its links but is not shown or changed.
+const LIVE_TEAM = { active: true, serviceOnly: false } as const;
+
 const PERSON_SELECT = {
   id: true,
   firstName: true,
@@ -16,7 +19,7 @@ const PERSON_SELECT = {
   status: true,
   birthdate: true,
   createdAt: true,
-  ministries: { select: { ministry: { select: { id: true, label: true } } } },
+  ministries: { where: { ministry: LIVE_TEAM }, select: { ministry: { select: { id: true, label: true } } } },
 } satisfies Prisma.PersonSelect;
 
 type PersonRow = Prisma.PersonGetPayload<{ select: typeof PERSON_SELECT }>;
@@ -35,7 +38,8 @@ function toListItem(row: PersonRow): PersonListItem {
 // One filter for the list and the export, so a file holds what the screen shows.
 function listWhere(context: WorkspaceContext, params: ListParams): Prisma.PersonWhereInput {
   const where: Prisma.PersonWhereInput = { workspaceId: context.workspaceId, status: params.archived ? "ARCHIVED" : { not: "ARCHIVED" } };
-  if (params.teamId) where.ministries = { some: { ministryId: params.teamId, ministry: { workspaceId: context.workspaceId } } };
+  if (params.teamId === "none") where.ministries = { none: { ministry: LIVE_TEAM } };
+  else if (params.teamId) where.ministries = { some: { ministryId: params.teamId, ministry: { workspaceId: context.workspaceId } } };
   const tokens = params.search.split(/\s+/).filter(Boolean).slice(0, 5);
   if (tokens.length) {
     where.AND = tokens.map((token) => ({
@@ -211,8 +215,10 @@ export async function updatePerson(context: WorkspaceContext, id: string, data: 
       await tx.personFieldValue.createMany({ data: custom.set.map((entry) => ({ personId: id, ...entry })) });
     }
     if (data.ministryIds) {
-      await tx.personMinistry.deleteMany({ where: { personId: id } });
+      await tx.personMinistry.deleteMany({ where: { personId: id, ministry: LIVE_TEAM } });
       await tx.personMinistry.createMany({ data: data.ministryIds.map((ministryId) => ({ personId: id, ministryId })) });
+      // Leaving a team ends leading it.
+      await tx.ministry.updateMany({ where: { workspaceId: context.workspaceId, leaderId: id, ...LIVE_TEAM, id: { notIn: data.ministryIds } }, data: { leaderId: null } });
     }
     return { ok: true as const, id };
   });
@@ -227,20 +233,21 @@ export async function setPersonArchived(context: WorkspaceContext, id: string, a
   return changed.count === 0 ? NOT_FOUND : { ok: true, id };
 }
 
-export async function listTeams(context: WorkspaceContext): Promise<TeamsResult> {
+export async function listTeams(context: WorkspaceContext, archived = false): Promise<TeamsResult> {
   const activePerson = { person: { status: { not: "ARCHIVED" as const } } };
   const [ministries, noTeam] = await Promise.all([
     prisma.ministry.findMany({
-      where: { workspaceId: context.workspaceId, active: true, serviceOnly: false },
+      where: { workspaceId: context.workspaceId, active: !archived, serviceOnly: false },
       orderBy: { label: "asc" },
       select: {
         id: true,
         label: true,
+        leaderId: true,
         leader: { select: { firstName: true, lastName: true, status: true } },
         _count: { select: { members: { where: activePerson } } },
       },
     }),
-    prisma.person.count({ where: { workspaceId: context.workspaceId, status: { not: "ARCHIVED" }, ministries: { none: {} } } }),
+    prisma.person.count({ where: { workspaceId: context.workspaceId, status: { not: "ARCHIVED" }, ministries: { none: { ministry: LIVE_TEAM } } } }),
   ]);
   return {
     teams: ministries.map((ministry) => ({
@@ -248,6 +255,7 @@ export async function listTeams(context: WorkspaceContext): Promise<TeamsResult>
       name: ministry.label,
       people: ministry._count.members,
       leader: ministry.leader && ministry.leader.status !== "ARCHIVED" ? fullName(ministry.leader.firstName, ministry.leader.lastName) : null,
+      leaderId: ministry.leaderId,
     })),
     noTeam,
   };

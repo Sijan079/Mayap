@@ -52,8 +52,7 @@ export function runMayapPeopleTests() {
     const text = source(...segments);
     assert.match(text, /requireMayapPeopleView\(workspaceSlugFromRequest\(request\)\)/, segments.join("/"));
     assert.doesNotMatch(text, /getActiveWorkspaceId/, segments.join("/"));
-    // Only the teams route is read-only for now. The people routes also write; person-input.test.ts covers those.
-    if (segments.includes("teams")) assert.doesNotMatch(text, /export async function (POST|PUT|PATCH|DELETE)/, segments.join("/"));
+    // People and Teams both write; person-input.test.ts and team-input.test.ts cover those.
     assert.doesNotMatch(text, /export async function (PUT|DELETE)/, segments.join("/"));
   }
   const queries = source("features", "mayap", "people", "people-queries.ts");

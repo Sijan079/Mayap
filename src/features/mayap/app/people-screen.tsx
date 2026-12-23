@@ -7,6 +7,7 @@ import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamRecord }
 import { pageWindow } from "@/features/mayap/people/people-view";
 import PersonDialog from "@/features/mayap/people/person-dialog";
 import ImportDialog from "@/features/mayap/people/import-dialog";
+import TeamBar from "@/features/mayap/people/team-bar";
 import ExportDialog from "@/features/mayap/people/export-dialog";
 
 // People through the workspace API: add, edit, archive and restore.
@@ -30,6 +31,8 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   const [actionFailed, setActionFailed] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [notice, setNotice] = useState("");
   const firstRun = useRef(true);
   const archivedView = teamId === ARCHIVED_TAB;
   const canCreate = result.canCreate === true;
@@ -114,9 +117,33 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   }
 
   const people = result.items;
+  const selectable = canEdit && !archivedView;
+  const pageIds = people.map((person) => person.id);
+  const pageTicked = pageIds.length > 0 && pageIds.every((id) => picked.has(id));
+  const tick = (ids: string[], on: boolean) => {
+    setNotice("");
+    setPicked((current) => {
+      const next = new Set(current);
+      for (const id of ids) if (on) next.add(id); else next.delete(id);
+      return next;
+    });
+  };
+  // Everyone the tab and search match, not only this page.
+  async function tickAll() {
+    const ids: string[] = [];
+    for (let at = 1; ids.length < result.total; at += 1) {
+      const params = new URLSearchParams({ page: String(at), pageSize: "100", search: query.trim(), teamId });
+      const response = await fetch(`${base}?${params}`);
+      if (!response.ok) return setFailed(true);
+      const next = (await response.json()) as PeopleListResult;
+      if (next.items.length === 0) break;
+      ids.push(...next.items.map((person) => person.id));
+    }
+    tick(ids, true);
+  }
   const window = pageWindow(result.page, result.pageSize, result.total);
   const hasNext = result.page * result.pageSize < result.total;
-  const tabs = [{ id: "", name: "All" }, ...teams.map((team) => ({ id: team.id, name: team.name })), ...(canEdit ? [{ id: ARCHIVED_TAB, name: "Archived" }] : [])];
+  const tabs = [{ id: "", name: "All" }, ...teams.map((team) => ({ id: team.id, name: team.name })), { id: "none", name: "No team" }, ...(canEdit ? [{ id: ARCHIVED_TAB, name: "Archived" }] : [])];
 
   return (
     <>
@@ -154,21 +181,27 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
         ))}
       </div>
 
+      {notice ? <p role="status" className="m-0 font-semibold text-my-brand">{notice}</p> : null}
       {failed ? <p role="alert" className="m-0 text-my-ink-mid">Could not load people.</p> : null}
       {actionFailed ? <p role="alert" className="m-0 font-semibold text-my-danger">Could not save the change. Try again.</p> : null}
 
       {/* Phone: a list entry per person. */}
       <ul className={`${card} m-0 list-none divide-y divide-my-line p-0 sm:hidden`}>
         {people.map((person) => (
-          <li key={person.id}>
+          <li key={person.id} className="flex items-center">
+            {selectable ? (
+              <label className="flex min-h-16 shrink-0 cursor-pointer items-center pl-4 pr-1">
+                <input type="checkbox" aria-label={`Select ${person.name}`} checked={picked.has(person.id)} onChange={(event) => tick([person.id], event.target.checked)} className="h-5 w-5 accent-my-brand" />
+              </label>
+            ) : null}
             {archivedView ? (
-              <div className="flex min-h-16 items-center gap-3 px-4 py-3">
+              <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3">
                 <span className={`${avatar} h-10 w-10 text-sm`}>{initials(person.name)}</span>
                 <span className="min-w-0 flex-1 truncate font-semibold">{person.name}</span>
                 <button type="button" aria-label={`Restore ${person.name}`} title="Restore" onClick={() => void archive(person.id, false)} className={`${btnSecondary} h-12 w-12 !px-0`}><RotateCcw className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></button>
               </div>
             ) : (
-              <button type="button" onClick={() => setOpen(person)} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left">
+              <button type="button" onClick={() => setOpen(person)} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
                 <span className={`${avatar} h-10 w-10 text-sm`}>{initials(person.name)}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{person.name}</span>
@@ -187,7 +220,12 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
         <table className="w-full border-collapse">
           <thead className="bg-my-sand text-sm font-semibold text-my-ink-mid">
             <tr>
-              <th scope="col" className="px-4 py-3 text-left">Name</th>
+              <th scope="col" className="px-4 py-3 text-left">
+                <span className="flex items-center gap-3">
+                  {selectable ? <input type="checkbox" aria-label="Select everyone on this page" checked={pageTicked} onChange={(event) => tick(pageIds, event.target.checked)} className="h-5 w-5 accent-my-brand" /> : null}
+                  Name
+                </span>
+              </th>
               <th scope="col" className="px-4 py-3 text-center">Team</th>
               <th scope="col" className="hidden px-4 py-3 text-center lg:table-cell">Status</th>
               <th scope="col" className="hidden px-4 py-3 text-center lg:table-cell">Added</th>
@@ -198,6 +236,8 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
             {people.map((person) => (
               <tr key={person.id} className="group border-t border-my-line hover:bg-my-sand">
                 <td className="px-4 py-3">
+                  <span className="flex items-center gap-3">
+                  {selectable ? <input type="checkbox" aria-label={`Select ${person.name}`} checked={picked.has(person.id)} onChange={(event) => tick([person.id], event.target.checked)} className="h-5 w-5 shrink-0 accent-my-brand" /> : null}
                   {archivedView ? (
                     <span className="flex min-h-10 items-center gap-3 whitespace-nowrap font-semibold text-my-ink"><span className={`${avatar} h-9 w-9 text-sm`}>{initials(person.name)}</span>{person.name}</span>
                   ) : (
@@ -206,6 +246,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
                       {person.name}
                     </button>
                   )}
+                  </span>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-center">{person.team}</td>
                 <td className="hidden whitespace-nowrap px-4 py-3 text-center lg:table-cell">{person.status}</td>
@@ -237,7 +278,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
       </div>
 
       {/* Phone: the frequent action sits bottom right, above the tab bar. */}
-      {canCreate ? (
+      {canCreate && picked.size === 0 ? (
         <button
           type="button"
           onClick={() => setDialog({})}
@@ -246,6 +287,17 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
         >
           <Plus className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
         </button>
+      ) : null}
+      {selectable && picked.size > 0 ? (
+        <TeamBar
+          workspaceSlug={workspaceSlug}
+          teams={teams}
+          ids={[...picked]}
+          total={result.total}
+          onSelectAll={() => void tickAll()}
+          onClear={() => setPicked(new Set())}
+          onAdded={(message) => { setPicked(new Set()); setNotice(message); setReload((value) => value + 1); }}
+        />
       ) : null}
       {importing ? <ImportDialog workspaceSlug={workspaceSlug} onClose={() => setImporting(false)} onImported={() => { setTeamId(""); setQuery(""); setPage(1); setReload((value) => value + 1); }} /> : null}
       {exporting ? <ExportDialog workspaceSlug={workspaceSlug} query={new URLSearchParams({ search: query.trim(), ...(archivedView ? { archived: "1" } : { teamId }) }).toString()} count={result.total} onClose={() => setExporting(false)} /> : null}

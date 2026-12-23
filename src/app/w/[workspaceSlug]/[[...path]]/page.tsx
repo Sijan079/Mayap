@@ -36,7 +36,7 @@ export default async function WorkspacePathPage({ params }: PageProps) {
     case "teams": {
       const people = await requireMayapPeopleView(workspaceSlug).catch(() => null);
       if (!people) notFound();
-      return <TeamsScreen result={await listTeams(people)} />;
+      return <TeamsScreen workspaceSlug={workspaceSlug} initial={await listTeams(people)} canEdit={(await loadPeoplePermissions(people)).canEdit} />;
     }
     case "settings": {
       const workspace = await prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
