@@ -20,7 +20,7 @@ export function workspaceSlugFromRequest(request: Request) {
   return slug;
 }
 
-export type PeoplePermissionsView = { canCreate: boolean; canEdit: boolean; canExport: boolean };
+export type PeoplePermissionsView = { canCreate: boolean; canEdit: boolean; canExport: boolean; canImport: boolean };
 
 async function loadGrants(context: WorkspaceContext) {
   const [VIEW, CREATE, EDIT] = await Promise.all([
@@ -59,5 +59,5 @@ export async function requirePeopleExport(workspaceSlug: string) {
 // For the screen only: which buttons to show. The routes still check every time.
 export async function loadPeoplePermissions(context: WorkspaceContext): Promise<PeoplePermissionsView> {
   const grants = await loadGrants(context);
-  return { canCreate: canPerformPeopleAction(context.role, "CREATE", grants), canEdit: canPerformPeopleAction(context.role, "EDIT", grants), canExport: mayExport(context) };
+  return { canCreate: canPerformPeopleAction(context.role, "CREATE", grants), canEdit: canPerformPeopleAction(context.role, "EDIT", grants), canExport: mayExport(context), canImport: mayExport(context) };
 }
