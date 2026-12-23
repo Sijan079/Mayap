@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen, Settings, UsersRound, UserRound, X } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, ClipboardCheck, Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen, Settings, UsersRound, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -16,6 +16,8 @@ import { btnSecondary } from "@/features/mayap/ui/styles";
 const NAV = [
   { href: "people", label: "People", Icon: UserRound },
   { href: "teams", label: "Teams", Icon: UsersRound },
+  { href: "events", label: "Events", Icon: CalendarDays },
+  { href: "attendance", label: "Attendance", Icon: ClipboardCheck },
   { href: "settings", label: "Settings", Icon: Settings },
 ] as const;
 
@@ -25,6 +27,7 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
   const [moreOpen, setMoreOpen] = useState(false);
   const base = `/w/${encodeURIComponent(workspaceSlug)}`;
   const isCurrent = (href: string) => pathname === `${base}/${href}` || pathname.startsWith(`${base}/${href}/`);
+  const moreCurrent = NAV.slice(2).some((item) => isCurrent(item.href));
 
   return (
     <div className="mayap min-h-dvh sm:flex">
@@ -98,9 +101,9 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          className={`flex min-h-16 flex-col items-center justify-center gap-1 text-sm font-semibold ${isCurrent("settings") ? "text-my-brand" : "text-my-ink-mid"}`}
+          className={`flex min-h-16 flex-col items-center justify-center gap-1 text-sm font-semibold ${moreCurrent ? "text-my-brand" : "text-my-ink-mid"}`}
         >
-          <span className={`inline-flex h-8 w-14 items-center justify-center rounded-full ${isCurrent("settings") ? "bg-my-brand-tint" : ""}`}>
+          <span className={`inline-flex h-8 w-14 items-center justify-center rounded-full ${moreCurrent ? "bg-my-brand-tint" : ""}`}>
             <Ellipsis className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </span>
           More
@@ -125,9 +128,11 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
               </span>
             </div>
             <span className="my-1 h-px bg-my-line" aria-hidden="true" />
-            <Link href={`${base}/settings`} onClick={() => setMoreOpen(false)} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
-              <Settings className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> Settings
-            </Link>
+            {NAV.slice(2).map(({ href, label, Icon }) => (
+              <Link key={href} href={`${base}/${href}`} onClick={() => setMoreOpen(false)} aria-current={isCurrent(href) ? "page" : undefined} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
+                <Icon className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> {label}
+              </Link>
+            ))}
             <Link href="/workspaces" className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-[17px] font-semibold text-my-ink no-underline hover:bg-my-sand">
               <ArrowLeftRight className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> Switch workspace
             </Link>

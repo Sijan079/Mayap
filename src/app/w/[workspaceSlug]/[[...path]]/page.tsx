@@ -3,6 +3,9 @@ import prisma from "@/lib/prisma";
 import { requireWorkspaceContext } from "@/lib/security-context";
 import PeopleScreen from "@/features/mayap/app/people-screen";
 import TeamsScreen from "@/features/mayap/app/teams-screen";
+import EventsScreen from "@/features/mayap/events/events-screen";
+import AttendanceScreen from "@/features/mayap/events/attendance-screen";
+import ReportScreen from "@/features/mayap/events/report-screen";
 import SettingsScreen from "@/features/mayap/app/settings-screen";
 import { loadPeoplePermissions, requireMayapPeopleView } from "@/features/mayap/people/people-access";
 import { listPeople, listTeams } from "@/features/mayap/people/people-queries";
@@ -19,6 +22,13 @@ export default async function WorkspacePathPage({ params }: PageProps) {
   const route = path.join("/");
   const context = await requireWorkspaceContext(workspaceSlug).catch(() => null);
   if (!context) notFound();
+
+  // Events and Attendance are a UI trial on sample data: they read and write nothing.
+  if (path[0] === "events" || route === "attendance") {
+    if (path.length > 2 || !(await requireMayapPeopleView(workspaceSlug).catch(() => null))) notFound();
+    if (route === "attendance") return <ReportScreen />;
+    return path[1] ? <AttendanceScreen workspaceSlug={workspaceSlug} eventId={path[1]} /> : <EventsScreen workspaceSlug={workspaceSlug} />;
+  }
 
   switch (route) {
     case "":
