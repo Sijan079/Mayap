@@ -6,6 +6,7 @@ import { resolveBaptism } from "../../people/person-validation";
 import type { CreatePersonData, UpdatePersonData } from "./person-input";
 import { isFieldManager, listFields } from "./person-field-queries";
 import { planFieldValues } from "./person-fields";
+import type { ExportColumn } from "./person-export";
 import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamsResult } from "./people-types";
 
 const PERSON_SELECT = {
@@ -31,7 +32,8 @@ function toListItem(row: PersonRow): PersonListItem {
   };
 }
 
-export async function listPeople(context: WorkspaceContext, params: ListParams): Promise<PeopleListResult> {
+// One filter for the list and the export, so a file holds what the screen shows.
+function listWhere(context: WorkspaceContext, params: ListParams): Prisma.PersonWhereInput {
   const where: Prisma.PersonWhereInput = { workspaceId: context.workspaceId, status: params.archived ? "ARCHIVED" : { not: "ARCHIVED" } };
   if (params.teamId) where.ministries = { some: { ministryId: params.teamId, ministry: { workspaceId: context.workspaceId } } };
   const tokens = params.search.split(/\s+/).filter(Boolean).slice(0, 5);
@@ -43,6 +45,38 @@ export async function listPeople(context: WorkspaceContext, params: ListParams):
       ],
     }));
   }
+  return where;
+}
+
+export const MAX_EXPORT_ROWS = 10_000;
+
+// Header row, then one row per person, with only the chosen columns.
+export async function exportRows(context: WorkspaceContext, params: ListParams, columns: ExportColumn[]) {
+  const people = await prisma.person.findMany({ where: listWhere(context, params), select: DETAIL_SELECT, orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }], take: MAX_EXPORT_ROWS + 1 });
+  // Never a silently cut file.
+  if (people.length > MAX_EXPORT_ROWS) return null;
+  const rows = people.map((person) => {
+    const cells: Record<string, string> = {
+      firstName: person.firstName,
+      lastName: person.lastName,
+      status: statusLabel(person.status),
+      teams: person.ministries.map((link) => link.ministry.label).sort((a, b) => a.localeCompare(b)).join(", "),
+      phone: person.phone ?? "",
+      email: person.email ?? "",
+      gender: person.gender ? titleCase(person.gender) : "",
+      birthdate: isoDate(person.birthdate),
+      baptismStatus: BAPTISM_LABELS[person.baptismStatus],
+      baptismDate: isoDate(person.baptismDate),
+      notes: person.notes ?? "",
+      ...Object.fromEntries(person.fieldValues.map((entry) => [entry.fieldId, entry.value])),
+    };
+    return columns.map((column) => cells[column.key] ?? "");
+  });
+  return [columns.map((column) => column.label), ...rows];
+}
+
+export async function listPeople(context: WorkspaceContext, params: ListParams): Promise<PeopleListResult> {
+  const where = listWhere(context, params);
   const [total, rows] = await Promise.all([
     prisma.person.count({ where }),
     prisma.person.findMany({
@@ -67,6 +101,9 @@ const DETAIL_SELECT = {
   fieldValues: { select: { fieldId: true, value: true } },
 } satisfies Prisma.PersonSelect;
 
+// The same words the person form uses.
+const BAPTISM_LABELS: Record<string, string> = { UNKNOWN: "Not sure", BAPTIZED: "Baptized", NOT_BAPTIZED: "Not baptized" };
+const titleCase = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replaceAll("_", " ");
 const isoDate = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : "");
 const toDate = (value: string | null) => (value ? new Date(`${value}T00:00:00Z`) : null);
 

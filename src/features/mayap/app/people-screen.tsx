@@ -6,8 +6,9 @@ import { avatar, btnGhost, btnPrimary, btnSecondary, card, field, initials } fro
 import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamRecord } from "@/features/mayap/people/people-types";
 import { pageWindow } from "@/features/mayap/people/people-view";
 import PersonDialog from "@/features/mayap/people/person-dialog";
+import ExportDialog from "@/features/mayap/people/export-dialog";
 
-// People through the workspace API: add, edit, archive and restore. Import and export stay disabled until their routes exist.
+// People through the workspace API: add, edit, archive and restore. Import stays disabled until it is built.
 
 const icon = "h-[18px] w-[18px]";
 const ARCHIVED_TAB = "__archived";
@@ -26,6 +27,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   const [reload, setReload] = useState(0);
   const [everyone, setEveryone] = useState(initial.total);
   const [actionFailed, setActionFailed] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const firstRun = useRef(true);
   const archivedView = teamId === ARCHIVED_TAB;
   const canCreate = result.canCreate === true;
@@ -122,9 +124,9 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
           People <span className="font-my-sans text-lg font-semibold text-my-ink-muted">{everyone}</span>
         </h1>
         <div className="flex shrink-0 items-center gap-2">
-          {/* One row with the title: Import and Export lose their names first, then Add. Phones use the floating Add button. */}
-          <button type="button" disabled aria-label="Import" title="Import" className={`${btnSecondary} whitespace-nowrap max-sm:hidden @max-[559px]:w-12 @max-[559px]:px-0`}><Upload className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Import</span></button>
-          <button type="button" disabled aria-label="Export" title="Export" className={`${btnSecondary} whitespace-nowrap max-sm:hidden @max-[559px]:w-12 @max-[559px]:px-0`}><Download className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Export</span></button>
+          {/* One row with the title: Import and Export lose their names first, then Add. On phones Add is the floating button. */}
+          <button type="button" disabled aria-label="Import" title="Import" className={`${btnSecondary} whitespace-nowrap @max-[559px]:w-12 @max-[559px]:px-0`}><Upload className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Import</span></button>
+          {result.canExport ? <button type="button" onClick={() => setExporting(true)} aria-label="Export" title="Export" className={`${btnSecondary} whitespace-nowrap @max-[559px]:w-12 @max-[559px]:px-0`}><Download className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="@max-[559px]:sr-only">Export</span></button> : null}
           {canCreate ? <button type="button" onClick={() => setDialog({})} aria-label="Add person" className={`${btnPrimary} whitespace-nowrap max-sm:hidden @max-[419px]:w-12 @max-[419px]:px-0`}><Plus className={icon} strokeWidth={2} aria-hidden="true" /><span className="@max-[419px]:sr-only">Add person</span></button> : null}
         </div>
       </div>
@@ -243,6 +245,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
           <Plus className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
         </button>
       ) : null}
+      {exporting ? <ExportDialog workspaceSlug={workspaceSlug} query={new URLSearchParams({ search: query.trim(), ...(archivedView ? { archived: "1" } : { teamId }) }).toString()} count={result.total} onClose={() => setExporting(false)} /> : null}
       {dialogEl}
     </main>
     {menu ? (

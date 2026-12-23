@@ -20,7 +20,7 @@ export function workspaceSlugFromRequest(request: Request) {
   return slug;
 }
 
-export type PeoplePermissionsView = { canCreate: boolean; canEdit: boolean };
+export type PeoplePermissionsView = { canCreate: boolean; canEdit: boolean; canExport: boolean };
 
 async function loadGrants(context: WorkspaceContext) {
   const [VIEW, CREATE, EDIT] = await Promise.all([
@@ -47,8 +47,17 @@ export async function requireFieldManager(workspaceSlug: string) {
   return context;
 }
 
+// A file of the whole directory leaves the app, so only Owners and Admins can take one.
+const mayExport = (context: WorkspaceContext) => context.role === "OWNER" || context.role === "ADMIN";
+
+export async function requirePeopleExport(workspaceSlug: string) {
+  const context = await requireMayapPeopleView(workspaceSlug);
+  if (!mayExport(context)) throw new WorkspaceAuthorizationError(403, "Only an Owner or Admin can export People.");
+  return context;
+}
+
 // For the screen only: which buttons to show. The routes still check every time.
 export async function loadPeoplePermissions(context: WorkspaceContext): Promise<PeoplePermissionsView> {
   const grants = await loadGrants(context);
-  return { canCreate: canPerformPeopleAction(context.role, "CREATE", grants), canEdit: canPerformPeopleAction(context.role, "EDIT", grants) };
+  return { canCreate: canPerformPeopleAction(context.role, "CREATE", grants), canEdit: canPerformPeopleAction(context.role, "EDIT", grants), canExport: mayExport(context) };
 }

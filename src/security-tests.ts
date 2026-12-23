@@ -30,6 +30,7 @@ import { runPersonSerializationTests } from "./features/people/person-serializat
 import { runPeopleRoutesTests } from "./features/people/people-routes.test.ts";
 import { runLandingTests } from "./features/mayap/landing/showcase.test.ts";
 import { runPersonFieldTests } from "./features/mayap/people/person-fields.test.ts";
+import { runPersonExportTests } from "./features/mayap/people/person-export.test.ts";
 import { runPersonInputTests } from "./features/mayap/people/person-input.test.ts";
 import { runAdminSameOriginTests } from "./features/mayap/admin/same-origin.test.ts";
 import { runWorkspaceAdminTests } from "./features/mayap/admin/workspace-admin.test.ts";
@@ -100,6 +101,7 @@ runWorkspaceAdminTests();
 runAdminSameOriginTests();
 runPersonInputTests();
 runPersonFieldTests();
+await runPersonExportTests();
 runLandingTests();
 runPeopleUiTests();
 runMinistryTests();
