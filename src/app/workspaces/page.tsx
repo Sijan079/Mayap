@@ -35,5 +35,5 @@ export default async function WorkspacesPage({ searchParams }: WorkspacesPagePro
 
   const wantsRequest = request === "1";
 
-  return <WorkspacesClient email={user.email} name={user.displayName} workspaces={workspaces} openRequest={wantsRequest} />;
+  return <WorkspacesClient email={user.email} name={user.displayName} workspaces={workspaces} openRequest={wantsRequest} isPlatformAdmin={user.isPlatformAdmin} />;
 }

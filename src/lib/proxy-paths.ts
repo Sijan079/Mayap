@@ -22,5 +22,6 @@ export function isPublicPathForProxy(pathname: string) {
 }
 
 export function isGlobalApiPathForProxy(pathname: string) {
-  return pathname === "/api/health";
+  // Not tied to one workspace: the proxy still requires a signed-in session for it.
+  return pathname === "/api/health" || pathname === "/api/workspace-requests" || pathname === "/api/admin/workspace-requests";
 }

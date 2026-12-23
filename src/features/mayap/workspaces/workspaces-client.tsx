@@ -17,11 +17,13 @@ export default function WorkspacesClient({
   name,
   workspaces,
   openRequest,
+  isPlatformAdmin,
 }: {
   email: string;
   name: string | null;
   workspaces: Workspace[];
   openRequest: boolean;
+  isPlatformAdmin: boolean;
 }) {
   const [requestOpen, setRequestOpen] = useState(openRequest);
   const [opening, setOpening] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export default function WorkspacesClient({
           <MayapLogo size={32} />
           <span className="flex min-w-0 items-center gap-2">
             <span className={`${avatar} h-9 w-9 text-sm`}>{initials(name ?? email)}</span>
+            {isPlatformAdmin ? <Link href="/admin" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-my-brand no-underline">Admin</Link> : null}
             <span className="hidden truncate text-sm text-my-ink-mid sm:inline">{email}</span>
             <button type="button" onClick={() => void signOutToLogin()} className={`${btnGhost} min-h-11 px-3`} aria-label="Sign out">
               <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
@@ -105,8 +108,35 @@ export default function WorkspacesClient({
   );
 }
 
-// UI only: workspace requests have no data layer yet, so Send request stays disabled.
 function RequestWorkspaceDialog({ onClose }: { onClose: () => void }) {
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [churchName, setChurchName] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState("");
+
+  async function send(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (state === "sending") return;
+    setState("sending");
+    setError("");
+    try {
+      const response = await fetch("/api/workspace-requests", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ workspaceName, churchName, purpose }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? "Could not send the request.");
+      }
+      setState("sent");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not send the request.");
+      setState("idle");
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-my-scrim sm:items-center sm:p-6" onClick={onClose}>
       <div
@@ -122,33 +152,44 @@ function RequestWorkspaceDialog({ onClose }: { onClose: () => void }) {
             <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
-        <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-2 font-semibold">
-            Workspace name
-            <input type="text" className={`${field} font-normal`} placeholder="Youth Fellowship" />
-          </label>
-          <label className="flex flex-col gap-2 font-semibold">
-            Church
-            <input type="text" className={`${field} font-normal`} placeholder="Church name" />
-          </label>
-          <label className="flex flex-col gap-2 font-semibold">
-            <span>What is it for? <span className="font-normal text-my-ink-muted">(optional)</span></span>
-            <textarea rows={2} className={`${field} py-3 font-normal`} />
-          </label>
-        </div>
-        <div className="flex flex-col gap-3">
-          <span className="text-sm text-my-ink-muted">An admin approves new workspaces.</span>
-          <div className="flex justify-between gap-3">
-            <button type="button" onClick={onClose} className={btnSecondary}>
-              <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-              Cancel
-            </button>
-            <button type="button" disabled title="Not available yet" className={btnPrimary}>
-              <Send className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-              Send request
-            </button>
-          </div>
-        </div>
+        {state === "sent" ? (
+          <>
+            <p role="status" className="m-0 text-[17px]">Request sent. An admin will approve it.</p>
+            <div className="flex justify-end">
+              <button type="button" onClick={onClose} className={btnPrimary}>Done</button>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={send} className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4">
+              <label className="flex flex-col gap-2 font-semibold">
+                Workspace name
+                <input type="text" required minLength={2} maxLength={80} value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} className={`${field} font-normal`} placeholder="Youth Fellowship" />
+              </label>
+              <label className="flex flex-col gap-2 font-semibold">
+                Church
+                <input type="text" required minLength={2} maxLength={120} value={churchName} onChange={(event) => setChurchName(event.target.value)} className={`${field} font-normal`} placeholder="Church name" />
+              </label>
+              <label className="flex flex-col gap-2 font-semibold">
+                <span>What is it for? <span className="font-normal text-my-ink-muted">(optional)</span></span>
+                <textarea rows={2} maxLength={500} value={purpose} onChange={(event) => setPurpose(event.target.value)} className={`${field} py-3 font-normal`} />
+              </label>
+            </div>
+            <div className="flex flex-col gap-3">
+              {error ? <span role="alert" className="text-sm font-semibold text-my-danger">{error}</span> : <span className="text-sm text-my-ink-muted">An admin approves new workspaces.</span>}
+              <div className="flex justify-between gap-3">
+                <button type="button" onClick={onClose} className={btnSecondary}>
+                  <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  Cancel
+                </button>
+                <button type="submit" disabled={state === "sending"} className={btnPrimary}>
+                  {state === "sending" ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Send className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />}
+                  Send request
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

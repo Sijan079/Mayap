@@ -14,6 +14,10 @@ export function runProxyTests() {
   assert.equal(isPublicPathForProxy("/api/health"), false);
   assert.equal(isGlobalApiPathForProxy("/api/health"), true);
   assert.equal(isGlobalApiPathForProxy("/api/health/details"), false);
+  assert.equal(isGlobalApiPathForProxy("/api/workspace-requests"), true);
+  assert.equal(isGlobalApiPathForProxy("/api/workspace-requests/1"), false);
+  assert.equal(isGlobalApiPathForProxy("/api/admin/workspace-requests"), true);
+  assert.equal(isGlobalApiPathForProxy("/api/admin/users"), false);
   assert.equal(isPublicPathForProxy("/api/internal/formatter-cleanup"), false);
   assert.equal(isPublicPathForProxy("/api/internal/keep-alive"), true);
   assert.equal(isPublicPathForProxy("/mockups/purple-editorial-signal.png"), true);

@@ -289,11 +289,13 @@ model User {
   authProviderId  String   @unique
   email           String   @unique
   displayName     String?
+  isPlatformAdmin Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
   workspaces      Workspace[] @relation("WorkspaceUsers")
   memberships     WorkspaceMembership[]
+  workspaceRequests WorkspaceRequest[]
   sentInvitations WorkspaceInvitation[] @relation("InvitationSender")
   requestedJobs   AutomationJob[]
   feedbackRateLimits FeedbackRateLimit[]
@@ -1261,4 +1263,25 @@ model SiteImage {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId])
+}
+
+enum WorkspaceRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model WorkspaceRequest {
+  id            String                 @id @default(uuid())
+  requesterId   String
+  workspaceName String
+  churchName    String
+  purpose       String                 @default("")
+  status        WorkspaceRequestStatus @default(PENDING)
+  createdAt     DateTime               @default(now())
+
+  requester     User                   @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, status])
+  @@index([status, createdAt])
 }
