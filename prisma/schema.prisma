@@ -244,6 +244,7 @@ model Workspace {
   serviceTemplatesInitialized Boolean @default(false)
   activeChecklistId String?
   activeCommentCardNameTemplateId String?
+  deactivatedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -251,6 +252,7 @@ model Workspace {
   services  WorshipService[]
   users     User[] @relation("WorkspaceUsers")
   memberships WorkspaceMembership[]
+  workspaceRequests WorkspaceRequest[]
   invitations WorkspaceInvitation[]
   papInboxScreenshots PapInboxScreenshot[]
   songs     Song[]
@@ -296,6 +298,7 @@ model User {
   workspaces      Workspace[] @relation("WorkspaceUsers")
   memberships     WorkspaceMembership[]
   workspaceRequests WorkspaceRequest[]
+  decidedWorkspaceRequests WorkspaceRequest[] @relation("WorkspaceRequestDecidedBy")
   sentInvitations WorkspaceInvitation[] @relation("InvitationSender")
   requestedJobs   AutomationJob[]
   feedbackRateLimits FeedbackRateLimit[]
@@ -1279,8 +1282,13 @@ model WorkspaceRequest {
   purpose       String                 @default("")
   status        WorkspaceRequestStatus @default(PENDING)
   createdAt     DateTime               @default(now())
+  decidedById   String?
+  decidedAt     DateTime?
+  workspaceId   String?
 
   requester     User                   @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  decidedBy     User?                  @relation("WorkspaceRequestDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  workspace     Workspace?             @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
 
   @@index([requesterId, status])
   @@index([status, createdAt])

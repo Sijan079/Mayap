@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronsUpDown, LogOut } from "lucide-react";
+import { ChevronsUpDown, LayoutGrid, LogOut, Shield } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOutToLogin } from "@/features/mayap/auth/sign-out";
 import { LAST_ACCOUNT_KEY, parseLastAccount } from "@/features/mayap/auth/last-account";
@@ -90,6 +91,66 @@ export default function AccountMenu({ account, collapsed }: { account: AccountIn
           </>
         )}
       </button>
+    </div>
+  );
+}
+
+// The account button in a page header: only the avatar, a pop-up opens below it.
+export function HeaderAccountMenu({ account, isPlatformAdmin, showWorkspaces = false }: { account: AccountInfo; isPlatformAdmin: boolean; showWorkspaces?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key === "Escape") setOpen(false);
+        return;
+      }
+      if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account: ${account.name || account.email}`}
+        onClick={() => setOpen((value) => !value)}
+        className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-my-sand"
+      >
+        <AccountAvatar account={account} />
+      </button>
+      {open ? (
+        <div role="menu" aria-label="Account" className="absolute right-0 top-full z-50 mt-2 flex w-[260px] flex-col gap-1 rounded-[14px] border border-my-line bg-my-card p-2 shadow-my-sheet">
+          <div className="flex min-w-0 flex-col px-3 py-2">
+            <span className="truncate font-semibold text-my-ink">{account.name || account.email}</span>
+            {account.name ? <span className="truncate text-sm text-my-ink-muted">{account.email}</span> : null}
+          </div>
+          <span className="my-1 h-px bg-my-line" aria-hidden="true" />
+          {showWorkspaces ? (
+            <Link href="/workspaces" role="menuitem" className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink no-underline hover:bg-my-sand">
+              <LayoutGrid className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> My workspaces
+            </Link>
+          ) : null}
+          {isPlatformAdmin && !showWorkspaces ? (
+            <Link href="/admin" role="menuitem" className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink no-underline hover:bg-my-sand">
+              <Shield className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> Admin panel
+            </Link>
+          ) : null}
+          <button type="button" role="menuitem" onClick={() => void signOutToLogin()} className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand">
+            <LogOut className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> Sign out
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -12,7 +12,7 @@ export default async function WorkspacesPage({ searchParams }: WorkspacesPagePro
   const user = await requireAuthenticatedUser();
   const { request } = await searchParams;
   const memberships = await prisma.workspaceMembership.findMany({
-    where: { userId: user.id, status: "ACTIVE" },
+    where: { userId: user.id, status: "ACTIVE", workspace: { deactivatedAt: null } },
     orderBy: { workspace: { name: "asc" } },
     select: {
       role: true,

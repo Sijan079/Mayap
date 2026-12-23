@@ -9,5 +9,5 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const admin = await requirePlatformAdmin().catch(() => null);
   if (!admin) notFound();
-  return <AdminRequestsScreen initial={await listWorkspaceRequests("PENDING")} />;
+  return <AdminRequestsScreen initial={await listWorkspaceRequests("PENDING")} account={{ name: admin.displayName ?? "", email: admin.email }} />;
 }

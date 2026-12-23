@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MayapLogo } from "@/features/mayap/ui/logo";
 import { avatar, btnGhost, btnPrimary, btnSecondary, card, chipRole, field, initials } from "@/features/mayap/ui/styles";
+import { HeaderAccountMenu } from "@/features/mayap/app/account-menu";
 import RememberAccount from "@/features/mayap/auth/remember-account";
 import { signOutToLogin } from "@/features/mayap/auth/sign-out";
 
@@ -43,15 +44,7 @@ export default function WorkspacesClient({
       <header className="border-b border-my-line bg-my-ground">
         <div className="mx-auto flex min-h-16 max-w-[880px] items-center justify-between gap-3 px-4 sm:px-6">
           <MayapLogo size={32} />
-          <span className="flex min-w-0 items-center gap-2">
-            <span className={`${avatar} h-9 w-9 text-sm`}>{initials(name ?? email)}</span>
-            {isPlatformAdmin ? <Link href="/admin" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-my-brand no-underline">Admin</Link> : null}
-            <span className="hidden truncate text-sm text-my-ink-mid sm:inline">{email}</span>
-            <button type="button" onClick={() => void signOutToLogin()} className={`${btnGhost} min-h-11 px-3`} aria-label="Sign out">
-              <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
-          </span>
+          <HeaderAccountMenu account={{ name: name ?? "", email }} isPlatformAdmin={isPlatformAdmin} />
         </div>
       </header>
 

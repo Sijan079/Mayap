@@ -118,6 +118,10 @@ export async function requireWorkspaceContext(workspaceSlug: string): Promise<Wo
     throw new WorkspaceAuthorizationError(403, "You do not have access to this workspace.");
   }
   const workspace = membership.workspace;
+  // A platform admin can switch a workspace off: nobody gets in until it is switched back on.
+  if (workspace.deactivatedAt) {
+    throw new WorkspaceAuthorizationError(403, "This workspace is turned off.");
+  }
 
   return {
     userId: user.id,
