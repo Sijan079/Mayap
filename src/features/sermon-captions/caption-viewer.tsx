@@ -73,8 +73,8 @@ export default function CaptionViewer({ token }: { token: string }) {
 
     // Listen for pushed lines on this church's private channel. If anything about it fails, the page just
     // keeps polling every second, as before.
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const url = process.env.SUPABASE_URL;
+    const key = process.env.SUPABASE_PUBLISHABLE_KEY;
     let cleanupPush = () => {};
     if (url && key) {
       try {

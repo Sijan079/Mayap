@@ -115,7 +115,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     // Push the line to listeners' phones. Polling still delivers it if this fails, so it never fails the caption.
     if (linkSettings?.viewerToken) {
-      await broadcastCaptionLine(linkSettings.viewerToken, { line: line.line, english: line.english, final: line.final }, { url: process.env.NEXT_PUBLIC_SUPABASE_URL, secretKey: process.env.SUPABASE_SECRET_KEY });
+      await broadcastCaptionLine(linkSettings.viewerToken, { line: line.line, english: line.english, final: line.final }, { url: process.env.SUPABASE_URL, secretKey: process.env.SUPABASE_SECRET_KEY });
       timer.mark("push");
     }
     return finish({ line }, Boolean(translated));

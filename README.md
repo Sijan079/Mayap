@@ -195,8 +195,8 @@ Required:
 Optional:
 
 - `APP_URL`: public application URL, used for shared caption links
-- `NEXT_PUBLIC_SUPABASE_URL` and
-  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Supabase Auth SSR configuration
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`: Supabase sign-in, realtime features and storage. The build
+  hands both to the browser, which needs them to sign in. The older `NEXT_PUBLIC_` names still work.
 - `MAIL_USER` and `MAIL_APP_PASSWORD`: the Gmail account invites are sent from, and its app password (Google
   Account, 2-Step Verification on, then App passwords). Without them, invites still work with a link sent by hand.
   In production `APP_URL` must be set too, because the emailed link uses it.
@@ -211,10 +211,7 @@ Optional:
   reports to `Sijan079/WorshipFlow`; create the `issue` and `feedback` labels
   in that repository before enabling submissions
 - `WORKSPACE_INTEGRATION_ENCRYPTION_KEY`: server-only key used to encrypt workspace AI integration overrides
-- `NEXT_PUBLIC_SUPABASE_URL` and
-  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: realtime features
-- `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and
-  `SUPABASE_PRIVATE_BUCKET`: private generated-output storage
+- `SUPABASE_SECRET_KEY` and `SUPABASE_PRIVATE_BUCKET`: private generated-output storage
 - `WORSHIP_WORKSPACE_SLUG`: fallback workspace slug for local jobs; normally
   leave this as `default`
 - `GEMINI_API_KEY` and `GEMINI_BACKGROUND_VIDEO_MODEL`: optional video
@@ -246,8 +243,7 @@ secret into source code, a `NEXT_PUBLIC_*` variable, or this repository.
    `https://<project-ref>.supabase.co/auth/v1/callback`.
 3. In Supabase Dashboard → Authentication → Providers → Google, enable Google
    and enter the client ID and client secret from the local JSON file.
-4. Set `NEXT_PUBLIC_SUPABASE_URL` and
-   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the local `.env` and deployment
+4. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the local `.env` and deployment
    environment. Set `APP_URL` to the app's public URL for callback redirects.
 
 The Google client secret belongs in Supabase's server-side provider settings,

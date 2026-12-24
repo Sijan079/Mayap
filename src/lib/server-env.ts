@@ -10,9 +10,8 @@ const ServerEnvSchema = z.object({
   APP_ACCESS_SESSION_SECRET: optionalString,
   NEXT_PUBLIC_API_URL: optionalUrl,
   APP_URL: optionalUrl,
-  NEXT_PUBLIC_SUPABASE_URL: optionalUrl,
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalString,
   SUPABASE_URL: optionalUrl,
+  SUPABASE_PUBLISHABLE_KEY: optionalString,
   SUPABASE_SECRET_KEY: optionalString,
   SUPABASE_PRIVATE_BUCKET: optionalString,
   OPENAI_API_KEY: optionalString,
@@ -32,14 +31,19 @@ const ServerEnvSchema = z.object({
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
 
 export function getServerEnv(): ServerEnv {
-  const parsed = ServerEnvSchema.safeParse(process.env);
+  const parsed = ServerEnvSchema.safeParse({
+    ...process.env,
+    // Named one by one because next.config.ts fills these two in when it builds.
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY,
+  });
 
   if (!parsed.success) {
     const issues = parsed.error.issues.map((issue) => issue.message).join("; ");
     throw new Error(`Invalid environment configuration: ${issues}`);
   }
 
-  if (parsed.data.VERCEL_ENV === "production" && (!parsed.data.NEXT_PUBLIC_SUPABASE_URL || !parsed.data.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
+  if (parsed.data.VERCEL_ENV === "production" && (!parsed.data.SUPABASE_URL || !parsed.data.SUPABASE_PUBLISHABLE_KEY)) {
     throw new Error("Supabase Auth configuration must be set for production deployments.");
   }
 
@@ -52,11 +56,11 @@ export function getEnvironmentReport() {
   return {
     database: Boolean(env.DATABASE_URL),
     accessGate: Boolean(env.APP_ACCESS_PASSWORD),
-    supabaseAuth: Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
+    supabaseAuth: Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY),
     aiExtractor: Boolean(env.OPENAI_API_KEY),
     backgroundGeneration: Boolean(env.OPENAI_API_KEY),
     mediaGeneration: Boolean(env.OPENAI_API_KEY || env.GEMINI_API_KEY),
-    supabaseRealtime: Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
+    supabaseRealtime: Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY),
     supabasePrivateStorage: Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY && env.SUPABASE_PRIVATE_BUCKET),
     vercelEnv: env.VERCEL_ENV ?? null,
   };

@@ -8,7 +8,6 @@ import {
 export function runPrivateOutputStorageTests() {
   const storageEnvNames = [
     "SUPABASE_URL",
-    "NEXT_PUBLIC_SUPABASE_URL",
     "SUPABASE_SECRET_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
     "SUPABASE_PRIVATE_BUCKET",

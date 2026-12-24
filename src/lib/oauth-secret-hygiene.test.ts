@@ -21,5 +21,5 @@ export function runOAuthClientBoundaryTests() {
 
   assert.doesNotMatch(source, /GOOGLE_CLIENT_SECRET|client_secret/i);
   assert.doesNotMatch(source, /SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY/);
-  assert.match(source, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(source, /process\.env\.SUPABASE_PUBLISHABLE_KEY/);
 }

@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
+// Next writes these two into the app when it builds, so sign-in works in the browser. Never add a secret here.
+// The NEXT_PUBLIC_ names are the older ones, kept until every deployment has the new names.
+const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
 const supabaseConnectOrigin = (() => {
-  const value = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const value = supabaseUrl?.trim();
   if (!value) return "";
 
   try {
@@ -34,6 +39,10 @@ const cspHeader = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  env: {
+    ...(supabaseUrl ? { SUPABASE_URL: supabaseUrl } : {}),
+    ...(supabasePublishableKey ? { SUPABASE_PUBLISHABLE_KEY: supabasePublishableKey } : {}),
+  },
   allowedDevOrigins: ["192.168.1.119"],
   serverExternalPackages: ["pdf-parse", "@napi-rs/canvas"],
   outputFileTracingIncludes: {

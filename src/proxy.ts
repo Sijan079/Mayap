@@ -24,7 +24,7 @@ const LEGACY_WORKSPACE_PATHS = [
 
 export async function proxy(request: NextRequest) {
   const authConfigured = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY,
   );
   if (!authConfigured && process.env.NODE_ENV !== "production") return NextResponse.next();
   if (!authConfigured) return new NextResponse("Supabase Auth is not configured.", { status: 503 });
