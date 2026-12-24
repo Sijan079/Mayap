@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addedLabel, birthdayLabel, fullName, pageWindow, parseListParams, statusLabel, teamsLabel } from "./people-view.ts";
+import { addedLabel, birthdayLabel, fullName, pageWindow, parseListParams, peopleFilter, statusLabel, teamsLabel } from "./people-view.ts";
 
 function source(...segments: string[]) {
   return readFileSync(join(process.cwd(), "src", ...segments), "utf8");
@@ -37,6 +37,16 @@ export function runMayapPeopleTests() {
   assert.equal(parseListParams(new URLSearchParams("pageSize=5000")).pageSize, 100);
   assert.equal(parseListParams(new URLSearchParams("pageSize=0")).pageSize, 25);
   assert.equal(parseListParams(new URLSearchParams(`search=${"x".repeat(300)}`)).search.length, 80);
+
+  // The team tab lives in the address. A team that is gone, or a tab this person may not open, falls back to All.
+  const teams = [{ id: "t1" }];
+  assert.equal(peopleFilter("t1", teams, false), "t1");
+  assert.equal(peopleFilter("none", teams, false), "none");
+  assert.equal(peopleFilter("archived", teams, true), "archived");
+  assert.equal(peopleFilter("archived", teams, false), "");
+  assert.equal(peopleFilter("gone", teams, true), "");
+  assert.equal(peopleFilter(null, teams, true), "");
+  assert.equal(peopleFilter(["t1", "none"], teams, true), "");
 
   assert.deepEqual(pageWindow(1, 25, 48), { from: 1, to: 25 });
   assert.deepEqual(pageWindow(2, 25, 48), { from: 26, to: 48 });

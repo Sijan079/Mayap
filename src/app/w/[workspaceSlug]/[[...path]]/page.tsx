@@ -10,15 +10,16 @@ import { getReport, getSheet, listEvents } from "@/features/mayap/events/event-q
 import SettingsScreen from "@/features/mayap/app/settings-screen";
 import { loadPeoplePermissions, requireMayapPeopleView } from "@/features/mayap/people/people-access";
 import { listPeople, listTeams } from "@/features/mayap/people/people-queries";
-import { DEFAULT_PAGE_SIZE } from "@/features/mayap/people/people-view";
+import { ARCHIVED_FILTER, DEFAULT_PAGE_SIZE, peopleFilter } from "@/features/mayap/people/people-view";
 
 type PageProps = {
   params: Promise<{ workspaceSlug: string; path?: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 // People and Teams read the database (read-only for now); Settings still shows sample members. The old modules (Services, Songs,
 // Media Tools, Events, Announcements, Site, Captions) are hidden here; their code and data are kept.
-export default async function WorkspacePathPage({ params }: PageProps) {
+export default async function WorkspacePathPage({ params, searchParams }: PageProps) {
   const { workspaceSlug, path = [] } = await params;
   const route = path.join("/");
   const context = await requireWorkspaceContext(workspaceSlug).catch(() => null);
@@ -42,11 +43,16 @@ export default async function WorkspacePathPage({ params }: PageProps) {
     case "people": {
       const people = await requireMayapPeopleView(workspaceSlug).catch(() => null);
       if (!people) notFound();
-      const [list, teams] = await Promise.all([
-        listPeople(people, { search: "", teamId: "", archived: false, page: 1, pageSize: DEFAULT_PAGE_SIZE }),
-        listTeams(people),
+      const [{ teams }, permissions, { team }] = await Promise.all([listTeams(people), loadPeoplePermissions(people), searchParams]);
+      // Archived people are seen only by someone who can restore them, as in the API.
+      const filter = peopleFilter(team, teams, permissions.canEdit);
+      const archived = filter === ARCHIVED_FILTER;
+      const everyone = { search: "", teamId: "", archived: false, page: 1, pageSize: DEFAULT_PAGE_SIZE };
+      const [list, all] = await Promise.all([
+        listPeople(people, { ...everyone, teamId: archived ? "" : filter, archived }),
+        filter ? listPeople(people, { ...everyone, pageSize: 1 }) : null,
       ]);
-      return <PeopleScreen workspaceSlug={workspaceSlug} initial={{ ...list, ...(await loadPeoplePermissions(people)) }} teams={teams.teams} />;
+      return <PeopleScreen workspaceSlug={workspaceSlug} initial={{ ...list, ...permissions }} initialFilter={filter} total={(all ?? list).total} teams={teams} />;
     }
     case "teams": {
       const people = await requireMayapPeopleView(workspaceSlug).catch(() => null);

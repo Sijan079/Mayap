@@ -1,13 +1,14 @@
 "use client";
 
 import { Archive, Download, Pencil, Plus, Search, Upload } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BackLink, Dialog, FloatingAdd, HeaderButton, Pager, Problem, RestoreButton, RowMenu, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
 import { request } from "@/features/mayap/ui/request";
 import { showSaved } from "@/features/mayap/ui/saved";
 import { avatar, card, count, field, heading, initials, page as pageStyle, tableHead, title } from "@/features/mayap/ui/styles";
 import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamRecord } from "@/features/mayap/people/people-types";
-import { pageWindow } from "@/features/mayap/people/people-view";
+import { ARCHIVED_FILTER, pageWindow, peopleFilter } from "@/features/mayap/people/people-view";
 import PersonDialog from "@/features/mayap/people/person-dialog";
 import ImportDialog from "@/features/mayap/people/import-dialog";
 import TeamBar from "@/features/mayap/people/team-bar";
@@ -15,34 +16,47 @@ import ExportDialog from "@/features/mayap/people/export-dialog";
 
 // People through the workspace API: add, edit, archive and restore.
 
-const ARCHIVED_TAB = "__archived";
+type Props = { workspaceSlug: string; initial: PeopleListResult; initialFilter: string; total: number; teams: TeamRecord[] };
 
-type Props = { workspaceSlug: string; initial: PeopleListResult; teams: TeamRecord[] };
-
-export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
-  const [teamId, setTeamId] = useState("");
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+export default function PeopleScreen({ workspaceSlug, initial, initialFilter, total, teams }: Props) {
   const [result, setResult] = useState(initial);
+  const canEdit = result.canEdit === true;
+  // The address holds the team tab, so a refresh or the Back button keeps it.
+  const teamId = peopleFilter(useSearchParams().get("team"), teams, canEdit);
+  const archivedView = teamId === ARCHIVED_FILTER;
+  const [query, setQuery] = useState("");
+  // The page number belongs to one tab: another tab starts at page 1.
+  const [at, setAt] = useState({ teamId, page: 1 });
+  const page = at.teamId === teamId ? at.page : 1;
+  const setPage = (next: number) => setAt({ teamId, page: next });
+  const chooseTeam = (id: string) => {
+    window.history.replaceState(null, "", id ? `?team=${encodeURIComponent(id)}` : window.location.pathname);
+    setAt({ teamId: id, page: 1 });
+  };
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<PersonListItem | null>(null);
   const [dialog, setDialog] = useState<{ id?: string } | null>(null);
   const [archiving, setArchiving] = useState<PersonListItem | null>(null);
   const [reload, setReload] = useState(0);
-  const [everyone, setEveryone] = useState(initial.total);
+  const [everyone, setEveryone] = useState(total);
   const [problem, setProblem] = useState("");
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // Opening People from the menu brings a fresh list from the server: show it at once.
+  const [arrived, setArrived] = useState(initial);
+  if (arrived !== initial) {
+    setArrived(initial);
+    if (teamId === initialFilter && !query.trim() && page === 1) setResult(initial);
+  }
   const firstRun = useRef(true);
-  const archivedView = teamId === ARCHIVED_TAB;
   const canCreate = result.canCreate === true;
-  const canEdit = result.canEdit === true;
 
   useEffect(() => {
     if (firstRun.current) {
       firstRun.current = false;
-      return;
+      // Coming back with the Back button can bring the list of another tab.
+      if (teamId === initialFilter) return;
     }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
@@ -65,7 +79,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [workspaceSlug, query, teamId, archivedView, page, initial.pageSize, reload]);
+  }, [workspaceSlug, query, teamId, archivedView, page, initial.pageSize, initialFilter, reload]);
 
   const base = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/people`;
   async function archive(id: string, archived: boolean) {
@@ -133,7 +147,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   }
   const shown = pageWindow(result.page, result.pageSize, result.total);
   const hasNext = result.page * result.pageSize < result.total;
-  const tabs = [{ id: "", name: "All" }, ...teams.map((team) => ({ id: team.id, name: team.name })), { id: "none", name: "No team" }, ...(canEdit ? [{ id: ARCHIVED_TAB, name: "Archived" }] : [])];
+  const tabs = [{ id: "", name: "All" }, ...teams.map((team) => ({ id: team.id, name: team.name })), { id: "none", name: "No team" }, ...(canEdit ? [{ id: ARCHIVED_FILTER, name: "Archived" }] : [])];
   const more = (person: PersonListItem) => (
     <RowMenu name={person.name} actions={[{ label: "Edit", Icon: Pencil, run: () => setDialog({ id: person.id }) }, { label: "Archive", Icon: Archive, run: () => setArchiving(person) }]} />
   );
@@ -156,7 +170,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
         <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search people" className={`${field} pl-11`} />
       </label>
 
-      <Tabs label="Teams" items={tabs} value={teamId} onChange={(id) => { setTeamId(id); setPage(1); }} />
+      <Tabs label="Teams" items={tabs} value={teamId} onChange={chooseTeam} />
 
       <Problem text={failed ? "Could not load people. Check your connection." : ""} />
       <Problem text={problem} />
@@ -251,7 +265,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
           onAdded={() => { setPicked(new Set()); setReload((value) => value + 1); }}
         />
       ) : null}
-      {importing ? <ImportDialog workspaceSlug={workspaceSlug} onClose={() => setImporting(false)} onImported={() => { setTeamId(""); setQuery(""); setPage(1); setReload((value) => value + 1); }} /> : null}
+      {importing ? <ImportDialog workspaceSlug={workspaceSlug} onClose={() => setImporting(false)} onImported={() => { chooseTeam(""); setQuery(""); setReload((value) => value + 1); }} /> : null}
       {exporting ? <ExportDialog workspaceSlug={workspaceSlug} query={new URLSearchParams({ search: query.trim(), ...(archivedView ? { archived: "1" } : { teamId }) }).toString()} count={result.total} onClose={() => setExporting(false)} /> : null}
       {dialogEl}
     </main>

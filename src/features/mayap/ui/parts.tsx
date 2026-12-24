@@ -155,9 +155,20 @@ export function Dialog({ heading, onClose, onSubmit, submit, start, close = "Can
 }
 
 export function Tabs<T extends string>({ label, items, value, onChange }: { label: string; items: { id: T; name: string; count?: number }[]; value: T; onChange: (id: T) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  // On phones, slide the row (never the page) so the chosen tab is in view.
+  useLayoutEffect(() => {
+    const list = row.current;
+    const chosen = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !chosen) return;
+    const outer = list.getBoundingClientRect();
+    const inner = chosen.getBoundingClientRect();
+    if (inner.left < outer.left + 16) list.scrollLeft += inner.left - outer.left - 16;
+    else if (inner.right > outer.right - 16) list.scrollLeft += inner.right - outer.right + 16;
+  }, [value]);
   return (
     // Phones slide the row with a finger; bigger screens show every tab. The padding leaves room for the focus ring.
-    <div role="tablist" aria-label={label} className="-mx-4 -my-1.5 flex gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+    <div ref={row} role="tablist" aria-label={label} className="-mx-4 -my-1.5 flex gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
       {items.map((item) => (
         <button key={item.id || "all"} type="button" role="tab" aria-selected={value === item.id} onClick={() => onChange(item.id)} className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 font-semibold ${value === item.id ? "bg-my-brand-tint text-my-brand" : "text-my-ink-mid hover:bg-my-sand"}`}>
           {item.name}{item.count === undefined ? null : ` ${item.count}`}

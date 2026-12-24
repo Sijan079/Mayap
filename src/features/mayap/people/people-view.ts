@@ -53,6 +53,14 @@ export function parseListParams(params: URLSearchParams): ListParams {
   };
 }
 
+export const ARCHIVED_FILTER = "archived";
+
+// The tab named in the address (?team=), or "" for All when it is not one this person can open.
+export function peopleFilter(value: unknown, teams: { id: string }[], canSeeArchived: boolean): string {
+  if (value === ARCHIVED_FILTER) return canSeeArchived ? value : "";
+  return typeof value === "string" && (value === "none" || teams.some((team) => team.id === value)) ? value : "";
+}
+
 export function pageWindow(page: number, pageSize: number, total: number) {
   if (total === 0) return { from: 0, to: 0 };
   return { from: (page - 1) * pageSize + 1, to: Math.min(page * pageSize, total) };
