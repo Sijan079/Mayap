@@ -14,7 +14,7 @@ const supabaseConnectOrigin = (() => {
 })();
 
 // Google may run on our pages only when its file picker is set up (Events, Details).
-const googlePicker = Boolean(process.env.NEXT_PUBLIC_GOOGLE_PICKER_CLIENT_ID?.trim() && process.env.NEXT_PUBLIC_GOOGLE_PICKER_API_KEY?.trim());
+const googlePicker = Boolean(process.env.GOOGLE_PICKER_CLIENT_ID?.trim() && process.env.GOOGLE_PICKER_API_KEY?.trim());
 const whenPicker = (sources: string) => (googlePicker ? ` ${sources}` : "");
 
 const cspHeader = [

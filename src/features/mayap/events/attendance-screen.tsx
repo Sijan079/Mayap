@@ -9,13 +9,14 @@ import { avatar, btnPrimary, btnSecondary, card, chip, field, icon, initials, la
 import { repeatable } from "@/features/mayap/ui/pending";
 import { readJson } from "@/features/mayap/ui/request";
 import { usePending } from "@/features/mayap/ui/use-pending";
+import type { PickerSettings } from "@/lib/picker-settings";
 import DetailsPanel from "./details-panel";
 import type { EventDetails, SheetData, SheetPerson } from "./event-types";
 import { eventsUrl, send, shortDate, typeTone } from "./parts";
 
-export default function AttendanceScreen({ workspaceSlug, initial }: { workspaceSlug: string; initial: SheetData | null }) {
+export default function AttendanceScreen({ workspaceSlug, initial, picker }: { workspaceSlug: string; initial: SheetData | null; picker: PickerSettings | null }) {
   const back = `/w/${encodeURIComponent(workspaceSlug)}/events`;
-  if (initial) return <Take key={initial.id} initial={initial} back={back} url={`${eventsUrl(workspaceSlug)}/${initial.id}`} />;
+  if (initial) return <Take key={initial.id} initial={initial} picker={picker} back={back} url={`${eventsUrl(workspaceSlug)}/${initial.id}`} />;
   return (
     <main className={page}>
       <BackLink label="Events" href={back} />
@@ -28,7 +29,7 @@ type Mark = boolean | null;
 const VIEWS = [{ id: "attendance", name: "Attendance", Icon: ClipboardCheck }, { id: "details", name: "Details", Icon: FileText }] as const;
 const word = (mark: Mark) => (mark === null ? "unmarked" : mark ? "present" : "absent");
 
-function Take({ initial, back, url }: { initial: SheetData; back: string; url: string }) {
+function Take({ initial, picker, back, url }: { initial: SheetData; picker: PickerSettings | null; back: string; url: string }) {
   const router = useRouter();
   const { run, pending } = usePending();
   const [moving, startMove] = useTransition();
@@ -185,7 +186,7 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
         </div>
         {view === "details" || sheet.future ? null : <HeaderButton primary phone={false} label="Done" Icon={Check} busy={going && pressed === "done"} disabled={going} onClick={done} />}
       </div>
-      {view === "details" ? <DetailsPanel sheet={sheet} value={draft ?? sheet} changed={draft !== null} busy={saving} problem={detailsProblem} onChange={({ title, details, files }) => setDraft({ title, details, files })} onSave={() => void saveDetails()} />
+      {view === "details" ? <DetailsPanel sheet={sheet} picker={picker} value={draft ?? sheet} changed={draft !== null} busy={saving} problem={detailsProblem} onChange={({ title, details, files }) => setDraft({ title, details, files })} onSave={() => void saveDetails()} />
       : sheet.future ? <p className="m-0">Attendance opens on {shortDate(sheet.date)}.</p>
       : <>
       <div className="flex flex-wrap gap-3" role="status">

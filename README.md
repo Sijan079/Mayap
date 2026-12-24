@@ -127,8 +127,8 @@ picker once these are set. Without them it asks for a pasted link.
    redeploy:
 
    ```env
-   NEXT_PUBLIC_GOOGLE_PICKER_CLIENT_ID="your-picker-client-id"
-   NEXT_PUBLIC_GOOGLE_PICKER_API_KEY="your-picker-api-key"
+   GOOGLE_PICKER_CLIENT_ID="your-picker-client-id"
+   GOOGLE_PICKER_API_KEY="your-picker-api-key"
    ```
 
 ### Docker Supabase Auth

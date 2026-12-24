@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { pickerSettings } from "@/lib/picker-settings";
 import prisma from "@/lib/prisma";
 import { requireWorkspaceContext } from "@/lib/security-context";
 import PeopleScreen from "@/features/mayap/app/people-screen";
@@ -30,7 +31,7 @@ export default async function WorkspacePathPage({ params, searchParams }: PagePr
   // Any member may open Events: what they see and change is decided per event, so a checker needs no People grant.
   if (path[0] === "events") {
     if (path.length > 2) notFound();
-    return path[1] ? <AttendanceScreen workspaceSlug={workspaceSlug} initial={await getSheet(context, path[1])} /> : <EventsScreen workspaceSlug={workspaceSlug} initial={await listEvents(context)} />;
+    return path[1] ? <AttendanceScreen workspaceSlug={workspaceSlug} initial={await getSheet(context, path[1])} picker={pickerSettings(process.env)} /> : <EventsScreen workspaceSlug={workspaceSlug} initial={await listEvents(context)} />;
   }
   if (route === "attendance") {
     const report = await getReport(context, "", 4);

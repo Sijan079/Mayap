@@ -1,10 +1,8 @@
 // Google's own file picker, in the browser only. The person signs in to Google, picks one file, and we keep
 // its name and link. The permission asked for (drive.file) covers picked files only, and the token is never stored or sent to us.
+import type { PickerSettings } from "@/lib/picker-settings";
 import { pickedFile } from "./event-rules";
 import type { EventFile } from "./event-types";
-
-const clientId = process.env.NEXT_PUBLIC_GOOGLE_PICKER_CLIENT_ID?.trim() ?? "";
-const apiKey = process.env.NEXT_PUBLIC_GOOGLE_PICKER_API_KEY?.trim() ?? "";
 
 type TokenReply = { access_token?: string; expires_in?: number | string; error?: string };
 type Picked = { action: string; docs?: { name?: string; url?: string }[] };
@@ -46,7 +44,7 @@ const script = (src: string) =>
 let loading: Promise<void> | null = null;
 // Loaded before the tap: a phone blocks Google's sign-in window unless the tap itself opens it.
 export function loadPicker(): Promise<void> {
-  if (!clientId || !apiKey || pickerReady()) return Promise.resolve();
+  if (pickerReady()) return Promise.resolve();
   loading ??= Promise.all([
     script("https://accounts.google.com/gsi/client"),
     script("https://apis.google.com/js/api.js").then(() => new Promise<void>((resolve, reject) => google().gapi?.load("picker", { callback: resolve, onerror: () => reject(new Error("Google did not load.")) }))),
@@ -57,7 +55,7 @@ export function loadPicker(): Promise<void> {
 export type DriveToken = { value: string; until: number };
 
 // Call straight from a tap. onDone gets the file, null when the person closed it, or what went wrong.
-export function pickDriveFile(kept: DriveToken | null, onToken: (token: DriveToken) => void, onDone: (result: EventFile | null | { problem: string }) => void) {
+export function pickDriveFile({ clientId, apiKey }: PickerSettings, kept: DriveToken | null, onToken: (token: DriveToken) => void, onDone: (result: EventFile | null | { problem: string }) => void) {
   const { accounts, picker } = google().google ?? {};
   if (!accounts || !picker) return onDone({ problem: "Google did not load." });
   const show = (token: string) => {

@@ -2,6 +2,7 @@ import { Paperclip, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
 import { btnGhost, btnSecondary, card, chip, field, icon, label } from "@/features/mayap/ui/styles";
+import type { PickerSettings } from "@/lib/picker-settings";
 import { type DriveToken, loadPicker, pickDriveFile, pickerReady } from "./drive-picker";
 import { driveName, isDriveLink, MAX_FILES } from "./event-rules";
 import type { EventDetails, EventFile, SheetData } from "./event-types";
@@ -10,14 +11,14 @@ import { shortDate, typeTone } from "./parts";
 const onPhone = () => globalThis.matchMedia("(max-width: 639px)").matches;
 
 // Everything here is optional. The values live in the page, so switching to Attendance and back keeps them.
-export default function DetailsPanel({ sheet, value, changed, busy, problem, onChange, onSave }: { sheet: SheetData; value: EventDetails; changed: boolean; busy: boolean; problem: string; onChange: (next: EventDetails) => void; onSave: () => void }) {
+export default function DetailsPanel({ sheet, picker, value, changed, busy, problem, onChange, onSave }: { sheet: SheetData; picker: PickerSettings | null; value: EventDetails; changed: boolean; busy: boolean; problem: string; onChange: (next: EventDetails) => void; onSave: () => void }) {
   const [adding, setAdding] = useState(false);
   const [driveProblem, setDriveProblem] = useState("");
   const token = useRef<DriveToken | null>(null);
   // The picker answers later, so it must add to what the form holds by then.
   const latest = useRef(value);
   useEffect(() => { latest.current = value; }, [value]);
-  useEffect(() => { if (onPhone()) void loadPicker().catch(() => {}); }, []);
+  useEffect(() => { if (picker && onPhone()) void loadPicker().catch(() => {}); }, [picker]);
   const addFile = (file: EventFile) => {
     if (latest.current.files.some((item) => item.url === file.url)) return;
     onChange({ ...latest.current, files: [...latest.current.files, file] });
@@ -25,8 +26,8 @@ export default function DetailsPanel({ sheet, value, changed, busy, problem, onC
   // Phones choose from Drive; pasting a link stays for bigger screens and for when Google cannot open.
   const add = () => {
     setDriveProblem("");
-    if (!onPhone() || !pickerReady()) return setAdding(true);
-    pickDriveFile(token.current, (next) => { token.current = next; }, (result) => {
+    if (!picker || !onPhone() || !pickerReady()) return setAdding(true);
+    pickDriveFile(picker, token.current, (next) => { token.current = next; }, (result) => {
       if (!result) return;
       if ("url" in result) return addFile(result);
       setDriveProblem(`${result.problem} Paste the link instead.`);
