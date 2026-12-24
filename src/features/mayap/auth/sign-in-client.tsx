@@ -10,16 +10,22 @@ import { BusyIcon, Problem } from "@/features/mayap/ui/parts";
 import { avatar, btnGhost, btnPrimary, btnSecondary, card, field, icon, initials, label, title } from "@/features/mayap/ui/styles";
 import { untilBack } from "@/features/mayap/ui/pending";
 import { firstName, LAST_ACCOUNT_KEY, parseLastAccount, type LastAccount } from "./last-account";
+import { readSignInFailure, type SignInFailure } from "./sign-in-failure";
 
-type View = "continue" | "other" | "sent" | "expired";
+type View = "continue" | "other" | "sent" | "failure";
 
 const RESEND_SECONDS = 60;
-const EXPIRED_ERRORS = new Set(["auth_callback_failed", "missing_auth_code"]);
+const FAILURE_TEXT: Record<SignInFailure, { heading: string; line: string }> = {
+  link_expired: { heading: "This link no longer works", line: "It was already used, or it expired." },
+  other_browser: { heading: "Wrong browser for this link", line: "A sign-in link only works in the browser that asked for it." },
+  failed: { heading: "You are not signed in", line: "The sign-in did not finish. Try again." },
+};
 
 export default function SignInClient({ next, error }: { next?: string; error?: string }) {
   const nextPath = safeNextPath(next);
   const [account, setAccount] = useState<LastAccount | null>(null);
-  const [view, setView] = useState<View>(error && EXPIRED_ERRORS.has(error) ? "expired" : "other");
+  const failure = readSignInFailure(error);
+  const [view, setView] = useState<View>(failure ? "failure" : "other");
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   // Which way of signing in was pressed: only that button spins, and none can be pressed again.
@@ -182,18 +188,18 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
           </>
         ) : null}
 
-        {view === "expired" ? (
+        {view === "failure" && failure ? (
           <>
             <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-my-warning-wash text-my-warning">
               <Clock3 className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div className="flex flex-col gap-2">
-              <h1 className={`${title} !whitespace-normal`}>This link has expired</h1>
-              <p className="m-0 text-my-ink-mid">Each sign-in link works once, for a short time.</p>
+              <h1 className={`${title} !whitespace-normal`}>{FAILURE_TEXT[failure].heading}</h1>
+              <p className="m-0 text-my-ink-mid">{FAILURE_TEXT[failure].line}</p>
             </div>
             <div className="flex flex-col gap-2">
               {account ? (
-                <button type="button" disabled={busy} onClick={() => continueAs(account)} className={`${btnPrimary} w-full`}><BusyIcon busy={busy} Icon={Send} />Send a new link</button>
+                <button type="button" disabled={busy} onClick={() => continueAs(account)} className={`${btnPrimary} w-full`}><BusyIcon busy={busy} Icon={account.provider === "google" ? ChevronRight : Send} />{account.provider === "google" ? "Continue with Google" : "Send a new link"}</button>
               ) : null}
               <button type="button" disabled={busy} className={account ? btnGhost : `${btnPrimary} w-full`} onClick={() => { setView("other"); setMessage(""); }}>
                 <ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />

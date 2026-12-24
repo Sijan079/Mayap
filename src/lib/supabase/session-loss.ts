@@ -19,7 +19,7 @@ export type SessionLossRecord = {
 
 const AUTH_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
 
-function redact(value: string) {
+export function redact(value: string) {
   return value
     .replace(/\bBearer\s+\S+/gi, "Bearer [REDACTED]")
     .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*/g, "[REDACTED_TOKEN]")

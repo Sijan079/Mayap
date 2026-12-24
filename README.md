@@ -156,7 +156,11 @@ It needs an `https` address, so use the live site.
 
 ## When something goes wrong
 
-- **"This link has expired":** the email link was opened in another browser. Ask for a new one, or use Google.
+- **"Wrong browser for this link":** the email link was opened in another browser than the one that asked for it. Open it
+  there, or use Google.
+- **"This link no longer works":** it was already used (some mail scanners open links first), or it is too old. How long it
+  lasts is set in Supabase under Auth → Email. Ask for a new one.
+- **Any other failed sign-in:** look for `auth.sign_in_failed` in the same places as below. It holds the reason.
 - **Signed out by itself:** look for `auth.session_lost` in the `npm run dev` window or Vercel's logs. It holds the reason
   Supabase gave. Supabase keeps its own record under Logs → Auth.
 - **Google's picker or sign-in is blocked after changing a setting:** restart the app, because the security policy is made
