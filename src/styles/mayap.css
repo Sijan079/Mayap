@@ -1,7 +1,6 @@
 /*
- * Mayap trial theme ("Ink and marigold"), from the Mayap design system artifact.
- * Target only: DESIGN.md and tokens.css are unchanged until the owner's design session.
- * Every name is prefixed --my- so it cannot collide with the current tokens.
+ * Mayap theme ("Ink and marigold"). The rules for using it are in DESIGN.md.
+ * Every name is prefixed --my- so it cannot collide with tokens.css, which the hidden Captions screens still use.
  */
 
 :root {

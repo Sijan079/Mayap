@@ -8,23 +8,23 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# WorshipFlow Agent Guide
+# Mayap Agent Guide
 
-WorshipFlow is a multi-church church management system (CMS) with a public
-church website per church. Worship production (services, songs, media tools,
-captions) is one module inside it.
+Mayap is an invite-only web app where a church group (youth, choir) keeps its
+people, teams, events and attendance. One workspace is one group. It began as
+WorshipFlow, and some file, table and repository names still say so.
 
 ## Source of truth
 
 Read these before planning product, data, or access changes. They are the
 baseline; do not work from older memory of the product.
 
-- `docs/core/Product.md`: identity, modules, behaviors, what is deferred
-- `docs/core/Architecture.md`: stack, tenancy, routing, storage, hosting plans
-- `docs/core/Data-Model.md`: models and migration order
-- `docs/core/Access-and-Privacy.md`: roles, grants, public-site rules, privacy
-- `docs/core/Roadmap.md`: build order, per-step checks, open questions
-- `DESIGN.md`: the visual contract for new screens
+- `docs/core/Product.md`: what Mayap is, how it behaves, what is removed or later
+- `docs/core/Architecture.md`: stack, tenancy, routing, sign-in, hosting plans
+- `docs/core/Data-Model.md`: tables, what they mean, which are unused
+- `docs/core/Access-and-Privacy.md`: roles, route rules, privacy
+- `docs/core/Roadmap.md`: what is built, what could be next, known problems
+- `DESIGN.md`: the visual contract
 
 When a decision changes a core doc, record it in `docs/changes/YYYYMMDD.md`
 with the from and to text, then update the core doc only once the change is
@@ -34,61 +34,68 @@ are authoritative for where the product is going.
 
 ## Scope guard
 
-In scope: People, Ministries, Events, Announcements, the public Site (page
-builder and posts), Worship (Services, Songs, Media Tools, Captions), Dashboard
-summary cards, Settings.
+In scope: Workspaces (requests, invites, members), People, Teams, Events,
+Attendance, Settings, and the platform admin panel.
 
-Deferred (see `Product.md`): giving/finance, pastoral care, small groups,
-congregant logins and profiles, event RSVP, auto-publishing to social media,
-custom domains, a free-form or custom-code page builder (the block editor is in scope), self-serve church signup and billing,
-AI background generation, monthly event repeat, the Tauri/desktop app.
+Hidden: Sermon Captions. Keep its code and data working; do not extend it.
 
-Out of scope: chat or messaging, notifications, social features, generic role
-frameworks. If a request falls outside the in-scope list, say so before
+Removed, not planned to return: worship services, songs, media tools,
+announcements, the public church website. Their tables are kept until a backup is
+made. Do not build on them.
+
+Later: live Google Sheets sync, a church level above workspaces, finances.
+
+Out of scope: chat, notifications, social features, logins for the people on the
+list, event sign-up, self-serve billing, a desktop or app store release, generic
+role frameworks. If a request falls outside the in-scope list, say so before
 implementing it.
 
 ## Domain rules
 
-- `WorshipService` is one real worship service. New services copy all active
-  template blocks in order; UI renders each service's stored block order and
-  never a global hard-coded sequence.
-- `ChurchEvent` is separate from `WorshipService`. Do not stretch either to cover
-  the other.
-- `Person` is scoped to one workspace. Birthdate, baptism, and membership data
-  are sensitive. Archive instead of delete; hard delete is Owner/Admin only.
-- The public site is opt-in per item. No public route may read People, Ministry,
-  attendance, or service-assignment data, and public pages are structured blocks,
-  never raw HTML.
-- Event scheduling may warn about conflicts but never blocks the organizer.
-- Generated outputs and automation jobs are persisted records.
+- A workspace is one group. Never assume it can never have a parent.
+- `Person` belongs to one workspace. Many are minors: birthday, baptism, contact
+  details, notes and attendance are sensitive. Never put real names or details in
+  docs, tests, sample data or logs.
+- Archive people, teams and fields; cancel events. Hard delete is Owner/Admin only.
+- Screens say Teams. The tables behind them are `Ministry` and `PersonMinistry`.
+- Mayap events are `EventType` and `EventDate`. `ChurchEvent` is an old, unused table.
+- Attendance is Present or Absent, and no row means not marked. Never store a rate.
+- Every event type has the same parts. Do not make one type special.
+- Google Drive files stay in Drive; store a name and a link only.
 
 ## Architecture rules
 
-- Next.js App Router, React, TypeScript, Tailwind, TanStack Query, React Hook
-  Form with Zod, REST route handlers, Prisma with PostgreSQL, Supabase Auth and
-  Storage. Read `node_modules/next/dist/docs/` before changing routing, data
-  loading, caching, or route handlers.
-- App pages live only in `src/app/w/[workspaceSlug]/[[...path]]/page.tsx`. The
-  public site lives at `/c/{workspaceSlug}`.
+- Next.js App Router, React, TypeScript, Tailwind, Zod, REST route handlers,
+  Prisma with PostgreSQL, Supabase Auth and Storage. Read
+  `node_modules/next/dist/docs/` before changing routing, data loading, caching,
+  or route handlers.
+- App pages live only in `src/app/w/[workspaceSlug]/[[...path]]/page.tsx`.
 - Every workspace route handler verifies active membership, role, and the
   per-action grant itself. Proxy only refreshes sessions and redirects. Hiding a
-  URL is never access control.
+  URL is never access control. A route that changes something also calls
+  `requireSameOrigin`.
 - Keep Owner/Admin/Member roles. Members resolve personal allow/block settings
   before workspace Member defaults.
 - Shared validation lives in Zod modules. Prisma is the source of truth for
-  persistence. Prefer feature folders (`src/features/<module>/`) and small
-  files; split existing large components only when a change touches them.
-- No Tauri or local-SQLite abstractions. Do not couple to cloud-only
-  assumptions without need, but do not build for a desktop target either.
+  persistence. New work goes in small files under `src/features/mayap/<module>/`;
+  split existing large components only when a change touches them.
+- A new table carries `workspaceId` and turns on row-level security in its
+  migration.
+- No Tauri or local-SQLite abstractions.
 
 ## Design rules
 
-`DESIGN.md` is the visual contract; read its experience principles first (the Song Formatter is the reference for feel, Services for structure). Service UI stays focused on service
-order and production status; event and People UI stay focused on clarity and
-low-friction coordination. Avoid ornamental gradients, glow, filler metrics,
-badge spam, repeated eyebrow labels, and equal card grids with no real
-hierarchy. Many users are elderly: favor plain wording, large targets, and few
-steps. Keep `DESIGN.md` and `tokens.css` aligned.
+`DESIGN.md` is the visual contract. Use the shared pieces in
+`src/features/mayap/ui/` and the `my-` colours; `ui/consistency.test.ts` fails when
+a screen goes around them. The three rules most often missed:
+
+- Icons only on phones, icon and name on bigger screens. Page buttons stay on the
+  title row.
+- Less text: no subtitles, taglines or helper paragraphs.
+- Every button shows it is working, cannot be pressed twice, and says how it ended.
+
+Users are mostly young and on phones, but keep it readable for all: plain wording,
+44px tap areas, strong contrast.
 
 Changing `DESIGN.md` goes through a grilling session with the owner first (use the `grilling`
 skill): bring the proposed change as numbered questions with a recommended answer each, wait for
@@ -99,8 +106,8 @@ Target that has become Built still gets a one-line check with the owner.
 ## Working rules
 
 - Start the development server with `npm run dev` for the configured hosted Supabase development project. Use `npm run dev:docker` when isolated local Supabase data is needed. Do not start Next directly unless the user explicitly asks to bypass the configured startup checks.
-- The `docs/codebase-map/` index and `npm run codemap` no longer exist; use
-  search tools on `src/` and `prisma/schema.prisma`.
+- The hosted database is also the live one and holds real people. Use `npm run dev:docker` for test data, or ask
+  the owner first. Never change or remove entries you did not make.
 - Keep REST responses and validation type-safe. Preserve `prisma/` and
   `src/lib/prisma.ts` compatibility.
 - `npm test` includes design-rule checks (no text under 12px, no raw hex colors

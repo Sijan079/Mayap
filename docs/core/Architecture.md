@@ -1,104 +1,118 @@
 # Architecture
 
-Baseline: 2026-10-26, revised same day (see `docs/changes/20261026.md`).
-Later changes are recorded in `docs/changes/YYYYMMDD.md`.
-Read `node_modules/next/dist/docs/` before changing routing, data loading,
-caching, or route handlers; this Next.js version (16) differs from older ones.
+Baseline: 2026-12-24. Later changes are recorded in `docs/changes/YYYYMMDD.md`. Read
+`node_modules/next/dist/docs/` before changing routing, data loading, caching or route handlers; this Next.js
+version (16) differs from older ones.
 
 ## Stack
 
-Next.js App Router, React, TypeScript, Tailwind CSS, TanStack Query,
-React Hook Form with Zod, REST route handlers in `src/app/api/**/route.ts`,
-Prisma with PostgreSQL, Supabase Auth, Supabase Storage.
+Next.js App Router, React, TypeScript, Tailwind CSS, Zod, REST route handlers in `src/app/api/**/route.ts`, Prisma
+with PostgreSQL, Supabase Auth, Supabase Storage. TanStack Query, React Hook Form and Radix are used by the hidden
+Captions screens and older code; Mayap screens do without them.
 
-## Dropped assumptions
+No desktop app and no local SQLite. Do not add adapters for them.
 
-- No Tauri/desktop target and no local SQLite sync path. Do not add adapters or
-  abstractions for them.
-- The local-filesystem fallback in `src/lib/private-output-storage.ts` stays
-  until it blocks something; remove code only when it does.
+## Workspaces
 
-## Tenancy
+- A workspace is one group inside a church. Everything a group owns carries `workspaceId`, and every read and write
+  names it. A `Person` belongs to one workspace; there is no identity across workspaces.
+- Workspaces come from a request that the platform admin approves. The person who asked becomes the Owner.
+- A turned-off workspace (`deactivatedAt`) cannot be opened by anyone in it (`requireWorkspaceContext`). Only a
+  turned-off one can be deleted.
+- Nothing may assume a workspace can never have a parent.
 
-- A church is a `Workspace`. Everything church-owned carries `workspaceId`.
-- API: `/api/workspaces/{slug}/...`. `src/proxy.ts` rewrites it and sets
-  `x-worship-workspace-slug`; the proxy only refreshes the session and redirects.
-  Every route handler must itself verify active membership, role, and the
-  per-action grant. Never rely on the proxy for authorization.
-- Workspaces are provisioned by hand (`npm run provision:workspace`).
-- A `Person` belongs to exactly one workspace. There is no cross-church identity.
+## Pages
 
-## Surfaces and routing
+| Address | What | Who |
+| --- | --- | --- |
+| `/` | Landing page | Anyone |
+| `/login`, `/auth/callback` | Sign in | Anyone |
+| `/workspaces` | Your workspaces, requests, joining by invite | Signed in |
+| `/admin` | Requests and all workspaces | Platform admin |
+| `/w/{slug}/...` | The app: people, teams, events, attendance, settings | Active members |
+| `/captions/live/{token}` | Hidden Captions viewer | Answers 404 for now |
 
-- App: `src/app/w/[workspaceSlug]/[[...path]]/page.tsx`, a `switch` on the path.
-  Do not add folder-per-route pages for the app elsewhere.
-- Public site: `/c/{workspaceSlug}`, no login. Added with the Site module. It
-  has its own simple layout, separate from the app shell.
-- Legacy bare paths (`/dashboard`, `/services`, ...) are redirected to
-  `/workspaces` by `src/proxy.ts` (`LEGACY_WORKSPACE_PATHS`).
-- Public routes: login, auth callback, `/captions/live/{token}`, and `/c/{slug}`. The captions token is one
-  random string per church (`CaptionSettings`); the viewer and its feed `/api/captions/live/{token}` find the
-  church's live session by it. The feed is cached at the edge (1 second while live, 10 while waiting, 30 for an unknown link) and the proxy skips it; there is no per-address rate limiter, because a church shares one address.
+App pages live only in `src/app/w/[workspaceSlug]/[[...path]]/page.tsx`, a `switch` on the path. Older bare
+addresses (`/dashboard`, `/services`, ...) redirect to `/workspaces`.
 
-## Public site rendering
+There is no public website. The public pages show nothing from any workspace.
 
-- Pages are cached and pre-rendered; public endpoints are rate limited.
-  Read this Next.js version's caching docs before building.
-- Public routes read through a narrow data layer that returns only public-safe
-  fields. They must not import the People, Ministry, or attendance data access.
-- Search visibility: per-church `indexable` switch. Default off, which sends
-  `noindex` and omits the church from any sitemap.
+## API
+
+- Workspace calls go to `/api/workspaces/{slug}/...`. `src/proxy.ts` rewrites them to the handler and sets
+  `x-worship-workspace-slug`, overwriting any value the caller sent.
+- **The proxy never authorizes.** It refreshes the session and redirects. Every handler checks active membership,
+  role and grant itself.
+- Mayap handlers are under `src/app/api/mayap/` (people, fields, teams, events). Admin, request and invite handlers
+  are under `src/app/api/admin/`, `workspace-requests/` and `invitations/`.
+- Older handlers (`people`, `ministries`, `members`, `settings`, `pap`, `feedback`, `error-notifications`) still
+  exist, and few screens use them. They check membership and role, with two gaps listed under Known problems in
+  `Roadmap.md`.
+- A new id made by a form is accepted only to create, so trying again after a lost connection adds one thing.
 
 ## Code layout
 
-- New work goes in small files under `src/features/<module>/`.
-- Existing 1,500-2,200 line components (`service-builder-client.tsx`,
-  `services-page-client.tsx`, `settings-page-client.tsx`) are split only when a
-  change touches them. No dedicated refactor project.
-- Shared validation lives in Zod modules (`src/lib/validation.ts` or
-  feature-level validation files). Prisma is the source of truth for persistence.
+- New work goes in small files under `src/features/mayap/<module>/`: `*-rules.ts` or `*-input.ts` for pure rules and
+  Zod checks, `*-queries.ts` for the database, `*-screen.tsx` for the page, tests beside them.
+- Shared screen pieces are in `src/features/mayap/ui/`. See `DESIGN.md`.
+- Prisma is the source of truth for storage.
+- Hidden modules are switched in `src/lib/module-gates.ts`.
 
-## Storage
+## Sign-in
 
-Supabase Storage private bucket via `src/lib/private-output-storage.ts`.
-Verified against Supabase docs on 2026-10-26 (Free plan):
+- Supabase Auth, with Google or an email link. The project's Google client is set up in Supabase, not in the app.
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are read on the server. `next.config.ts` hands exactly these two to
+  the browser when it builds, because sign-in runs there. The older `NEXT_PUBLIC_` names still work as a fallback.
+- Sign out ends this device's session only.
+- When a session that used to work stops working, the proxy logs `auth.session_lost` with Supabase's reason.
 
-- 500 MB database, 1 GB file storage, 5 GB egress, two free projects.
-- 50 MB per-file cap that Free projects cannot raise.
-- A project is paused after low activity over 7 days; it can be restored within
-  1 year. A few database requests a day keep it active; reads versus writes is
-  not stated in the docs.
-- Backup behavior on Free is not confirmed. Check the dashboard.
+## Invites and email
 
-Limits are shared by every church in one project, so the background library
-needs a visible per-workspace storage meter. Google Drive is not integrated; at
-most it is a pasted link.
+An invite is a link tied to one email address. It is emailed from a Gmail account through `nodemailer`
+(`MAIL_USER`, `MAIL_APP_PASSWORD`), and is also shown so it can be sent by hand. Supabase's own invite email is not
+used: it does not work with this app's sign-in type (PKCE). In production `APP_URL` builds the link.
 
-## Hosting plans and keep-alive
+## Google Drive
 
-- Vercel Hobby cron: up to 100 jobs per project, each at most once per day,
-  with timing precision of +/- 59 minutes.
-- **Keep-alive** (built, step 4): `vercel.json` schedules `GET /api/internal/keep-alive` daily at
-  `0 3 * * *` (03:00 to 03:59 UTC on Hobby). Vercel sends the project's `CRON_SECRET` as a bearer
-  token; the route (`src/lib/cron-auth.ts`) refuses a missing, wrong, or too-short (under 32
-  characters) secret and compares in constant time. It stamps one row (`KeepAlive`, no church
-  data) with the current time. A write is used because a bare read may not count as activity. The
-  write is idempotent because Vercel never retries a missed run, may deliver a run twice, and does
-  not follow redirects, so the route is reachable without login (`proxy-paths.ts`) and guards
-  itself. Cron does not run under `next dev`; call the route directly to test it.
-- Vercel Hobby is non-commercial personal use only. "Commercial" includes any
-  site used for the financial gain of anyone involved in producing it, including
-  a paid employee or consultant writing the code, or receiving payment to host
-  it. Donations do not count. Hobby is the plan for development and the first
-  church. **Trigger to move to a paid plan: when another church asks to be
-  incorporated into the system.** Vercel's terms apply independently of this
-  trigger, so check them against the real situation if anyone is paid for the
-  work.
-- The free plans suit development and the first church. A public site that
-  anyone may visit should not depend on a database that can pause; treat the
-  paid Supabase plan as a requirement before promoting the site.
+- Bigger screens paste a link. Phones open Google's own file picker, when `GOOGLE_PICKER_CLIENT_ID` and
+  `GOOGLE_PICKER_API_KEY` are set.
+- The app asks Google for `drive.file` only: the files a person picks. The Google token stays in the open page and is
+  never saved. Mayap stores a name and a link.
+- The picker settings are read on the server and sent only to a page that may open the event. Google's scripts are
+  allowed by the content security policy only when both are set.
 
-## External services
+## Dates
 
-OpenAI/Gemini (optional AI, workspace integrations), Deepgram and Azure
-Translator (captions). Keys are server-only and never use a `NEXT_PUBLIC_` name.
+Event dates are plain days. "Today" is always the day in the Philippines (`Asia/Manila`), wherever the server is.
+
+## Installing on a phone
+
+The app has a web manifest and no service worker. Nothing is cached on the phone, because the app holds details of
+minors.
+
+## Hosting
+
+- Vercel runs the app in Seoul (`icn1`), near the database. Pushing `main` releases it to
+  `https://sndev-mayap.vercel.app`. Schema changes are applied by hand first; a release does not apply them.
+- Preview builds fail for now, because the preview environment has no database setting.
+- The database is a hosted Supabase project. Local development uses the same one, so test data is live data.
+
+### Free plan limits
+
+Checked against the docs on 2026-10-26:
+
+- Supabase Free: 500 MB database, 1 GB files, 5 GB traffic, 50 MB per file. A project pauses after a week of low
+  activity. Backups on Free are not confirmed; check the dashboard.
+- Vercel Hobby: personal, non-commercial use only, and scheduled jobs run at most once a day.
+- **Move to paid plans when another church asks to join**, or earlier if anyone is paid for this work.
+
+### Keep-alive
+
+`vercel.json` calls `GET /api/internal/keep-alive` once a day (03:00 to 03:59 UTC). The route needs `CRON_SECRET` (at
+least 32 characters), compares it in constant time, and stamps one row so the database does not pause. It also clears
+old caption lines. Running it twice is harmless. It does not run under `next dev`.
+
+## Hidden: Sermon Captions
+
+Deepgram and Azure Translator, a private Realtime channel per session, and one stable listener link per workspace.
+The details are in the README and `docs/worship/`. Nothing calls these services while Captions is hidden.

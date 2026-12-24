@@ -1,5 +1,9 @@
 # Design decisions
 
+**History, 2026-10-27 to 2026-12-22.** These decisions belong to the older WorshipFlow look and now apply only to the
+hidden Sermon Captions screens. `DESIGN.md` was rewritten for Mayap on 2026-12-24; where the two differ, `DESIGN.md`
+wins. Section names mentioned below may no longer exist in it.
+
 A log of the design decisions behind `DESIGN.md`, by topic, so each is recorded once and every screen
 shares it. Each entry has the rule, **Why:** (the owner's reasoning, in the author's words), where it is
 built, and its status. A page gets its own notes only when it has reasoning no other page shares.

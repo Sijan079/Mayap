@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+// Older screens only (Captions, settings); Mayap dialogs use sentence case, see DESIGN.md.
 // Dialog titles are in Title Case, with small words such as "a" and "or" in lower case. Headings
-// inside a page and form labels stay sentence case. (DESIGN.md, Typography; decided 2026-10-27.)
+// inside a page and form labels stay sentence case. (Decided 2026-10-27.)
 
 const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "with"]);
 

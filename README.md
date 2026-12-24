@@ -1,329 +1,219 @@
-# WorshipFlow
+# Mayap
 
-WorshipFlow is becoming a multi-church church management system with a public
-church website for each church. Each church is a workspace. It began as a
-worship-service preparation tool; that work is now the Worship module.
+Mayap (Kapampangan for "good", Psalm 34:8) is an invite-only web app where a church group keeps its people, teams,
+events and attendance. One workspace is one group. It is live at `https://sndev-mayap.vercel.app` and can be installed on
+a phone from the browser.
 
-**Where the product is going** is recorded in [`docs/core/`](docs/core/):
-[Product](docs/core/Product.md), [Architecture](docs/core/Architecture.md),
-[Data model](docs/core/Data-Model.md),
-[Access and privacy](docs/core/Access-and-Privacy.md), and
-[Roadmap](docs/core/Roadmap.md). Later changes to those decisions are logged in
-`docs/changes/YYYYMMDD.md`. Agent and contributor rules are in
-[AGENTS.md](AGENTS.md); the visual contract is [DESIGN.md](DESIGN.md).
+It began as WorshipFlow, a worship-service tool. Some file, table and repository names still say so.
 
-**What exists today** is the Mayap UI check (see below): sign-in, Workspaces and the app
-frame, with People, Teams and Settings on sample data. Events, Services, Songs, Media Tools,
-Announcements and the public site were removed from the code on 2026-12-22 (their database
-tables are kept). Sermon Captions is hidden: its code and data stay, and its pages and routes
-answer 404 until `CAPTIONS_ENABLED` in `src/lib/module-gates.ts` is turned on.
+| Read | For |
+| --- | --- |
+| [Product](docs/core/Product.md) | What it is, how it behaves, what was removed |
+| [Architecture](docs/core/Architecture.md) | Stack, addresses, sign-in, hosting |
+| [Data model](docs/core/Data-Model.md) | Tables and what they mean |
+| [Access and privacy](docs/core/Access-and-Privacy.md) | Who can do what |
+| [Roadmap](docs/core/Roadmap.md) | What is built, what could be next, known problems |
+| [DESIGN.md](DESIGN.md) | How screens look and behave |
+| [AGENTS.md](AGENTS.md) | Rules for contributors and agents |
+| `docs/changes/` | Decisions by date |
 
-Server failures use structured logs and OpenTelemetry trace annotations. Run
-`npm run test:observability` to verify failure metrics and trace correlation.
+## What works today
 
-## Current Workflows
+- Sign in with Google or an email link, ask for a workspace, approve it in the admin panel
+- People with the group's own fields, Excel and CSV import and export
+- Teams, and adding many people to one at once
+- Events, single or weekly, with details and Google Drive files
+- Attendance on a phone, and a report of who has been coming
+- Invites by email, for people with no account yet
 
-### Sermon Captions (hidden)
+Sermon Captions is hidden: its code and data stay, and its pages answer 404 until `CAPTIONS_ENABLED` in
+`src/lib/module-gates.ts` is turned on.
 
-Hidden since 2026-12-22: the routes answer 404 while `CAPTIONS_ENABLED` is false.
+## Local setup
 
-
-Open `/w/{workspaceSlug}/captions` on the booth PC. Use the options button (sliders icon) at the top right to choose and test the PC input that carries the speaking microphones from your mixer (the Setup and troubleshooting section there explains the wiring step by step), then press **Start captions**. Keep the booth Captions page open in its own tab or window during the broadcast; navigating that same tab to another page ends the booth stream. A short drop in the booth connection recovers by itself on the same session. If the booth page closes or crashes, press **Start captions** again: a session that has sent no heartbeat for two minutes is ended automatically and a new one starts.
-
-**One link for the congregation.** Each church has one stable listener link, `/captions/live/<token>`, that does not change from week to week. Press the share icon at the top right to see it as text and as a QR code, with **Copy link** and **Download QR** (the QR code is drawn in your browser). Captions keep running when you move to another page in the app or switch windows: the session lives above the pages, its heartbeat runs in a worker, and the screen is kept awake while live. A purple pulsing microphone button at the bottom right shows it is still live from other pages, with Open Captions and Stop captions. Reloading the page reconnects to the same session and link by itself (if the browser allows the input again); closing the tab, shutting down or putting the computer to sleep ends captions, and the browser asks before you reload, close or sign out while live. Test this at the booth with `docs/worship/captions-booth-checklist.md`. Start and Stop only control whether captions are live: before the service the page says captions will start, and it checks again by itself, so listeners never need a new link. After Stop, the last ten lines stay readable for one hour. One session can run per workspace and expires after four hours. After Stop, the last ten lines stay readable for one hour and are then erased within a day (the daily keep-alive job clears what the feed no longer shows). Anyone with the link can read the captions, so share it only as widely as the sermon itself. The link and QR code are built from `APP_URL`: set it to your public https address (for example `https://sndev-worship-flow.vercel.app`), because the team alias and per-deployment addresses are behind a Vercel login and would not open for the congregation. The public feed is cached for a second while live and ten seconds while waiting, so its load does not grow with the audience. When the dev server runs against the hosted database, Start captions asks for an extra confirmation, because test captions would appear on the real congregation link. **Regenerate link** (Owner and Admin only, and not while captions run) makes a new link and stops every old link and printed QR code. In Settings → Membership, Admins grant **View captions**, **Operate live captions**, and **Share captions link** to Members; a Member needs View plus Operate to run the booth feed, and View plus Share to see the link.
-
-Set `DEEPGRAM_API_KEY`, `AZURE_TRANSLATOR_KEY`, and `AZURE_TRANSLATOR_REGION` in the server environment. The Deepgram key needs **Member** permission to issue temporary browser tokens. The Azure Translator key and Deepgram API key must never use a `NEXT_PUBLIC_` name. Apply the `20261027000000_caption_share_link` migration (the Share permission and the `CaptionSettings` table), and the `20261025000000_sermon_captions_live`, `20261025010000_caption_module_permissions`, `20261025020000_caption_connection_state`, `20261025030000_caption_usage_day`, and `20261025040000_caption_usage_baseline` Prisma migrations in each environment. Audio goes from the booth browser to Deepgram; recognized text goes through WorshipFlow to Azure. Viewers receive only English text from the temporary link.
-
-Owner/Admin can open `/w/{workspaceSlug}/settings?tab=usage` to see the current UTC month's Azure characters. If a dated Azure Monitor baseline exists, the page shows the baseline plus later characters metered through this workspace as an estimate; use outside WorshipFlow after the export is excluded. The Angeles City Bible Church hosted development workspace has an October 2026 baseline of 8,538 characters from an Azure Monitor export ending October 25 at 19:54:44 Asia/Manila. For Deepgram project balances, also set server-only `DEEPGRAM_PROJECT_ID` and a separate `DEEPGRAM_BILLING_API_KEY` with billing access; without them, the page points to the Deepgram Console. The balance response does not identify free versus paid credits. The page does not stop broadcasts at a threshold.
-
-### Workspace Setup
-
-- Keep the church roster on the People page and manage ministries on the Ministries page
-- Use the Production Grade Interface across desktop and mobile layouts
-
-## Domain Rules
-
-`WorshipService` is the core domain object. One record represents one real
-worship service.
-
-New services copy all active blocks from the selected template. After
-creation, the service owns that stored order. UI code must render that order
-and must not replace it with a global hard-coded lineup.
-
-See [AGENTS.md](AGENTS.md) for guardrails, [docs/core/](docs/core/) for the
-product baseline, and [DESIGN.md](DESIGN.md) for the visual system.
-
-## Stack
-
-- Next.js 16 App Router, React 19, and TypeScript
-- Tailwind CSS 4 with semantic tokens from `tokens.css`
-- Radix UI primitives and shared local UI components
-- TanStack Query for client state and server cache
-- React Hook Form and Zod validation
-- Prisma ORM with PostgreSQL
-- Optional OpenAI and Supabase integrations
-
-## Local Setup
-
-Requirements:
-
-- Node.js
-- PostgreSQL or Supabase Postgres
-
-Install dependencies:
+You need Node.js and the hosted Supabase project (or Docker, see below).
 
 ```powershell
 npm install
 Copy-Item .env.example .env
 ```
 
-Put the hosted Supabase URL, publishable key, secret key, matching pooled
-`DATABASE_URL`, and migration-safe `DIRECT_DATABASE_URL` in ignored `.env.local`.
-Use `.env` for optional local settings. Start the local app against the hosted
-project:
+Put the hosted Supabase address, publishable key, secret key, pooled `DATABASE_URL` and `DIRECT_DATABASE_URL` in the
+ignored `.env.local`. Other settings go in `.env`. Then:
 
 ```powershell
 npm run dev
 ```
 
-The default local URL is `http://localhost:3000`. Changes made through the app
-appear in the hosted Supabase project selected by `.env.local`. `npm run dev`
-checks that Auth, Storage, and Postgres target the same project before starting.
-It does not apply schema migrations automatically; run and review migrations
-separately before using new database fields. Do not run the seed script against
-an existing hosted project unless you intend to add its sample records. This is
-a live project connection,
-so use a dedicated development project if you need isolated test data.
+It opens on `http://localhost:3000`, after checking that sign-in, storage and database point at the same project.
 
-In **Settings → Templates → Comment Card Name Template**, administrators can
-save several default filenames and choose one active name. Comment Card loads
-the active name each time the module opens while keeping saved comment content
-and layout settings.
-Apply the checked-in Prisma migration before using this setting on a database.
+**This is the live database, with real people in it.** What you change locally changes on the live site. For test data,
+use Docker (see below). Do not run the seed scripts here.
 
-For local sign-in with hosted Supabase, open that project's **Authentication →
-URL Configuration** in the Supabase Dashboard. Keep the deployed app as the
-Site URL and add `http://localhost:3000/**` to **Redirect URLs**. The app sends
-`http://localhost:3000/auth/callback` with a `next` query parameter for Google
-and email sign-in. Without the localhost allowlist entry, Supabase can return
-to the deployed Site URL instead. `supabase/config.toml` only configures the
-local Docker stack; it does not update hosted Auth settings.
+For sign-in on your computer, open Supabase → **Authentication → URL Configuration**, keep the live address as the Site
+URL, and add `http://localhost:3000/**` to **Redirect URLs**. Without it, Supabase sends you to the live site instead.
+`supabase/config.toml` only sets up the Docker version.
+
+## Database changes
+
+`npm run dev` and a release do **not** change the database. Review the new file in `prisma/migrations-current`, then
+apply it by hand before the code that needs it goes live:
+
+```powershell
+node --env-file-if-exists=.env --env-file=.env.local node_modules/prisma/build/index.js migrate deploy
+```
+
+## Commands
+
+```powershell
+npm run dev                # Local app with the hosted database
+npm run dev:docker         # Local app with a local database
+npm test                   # Security, rules and design checks
+npm run lint               # ESLint
+npm run build              # Prisma generation and production build
+npm run test:observability # Failure metrics and log tracing
+npm run test:migrations    # Migration order
+```
+
+## Settings
+
+Every setting is server-only unless its name starts with `NEXT_PUBLIC_`. `.env.example` lists them all, including some
+for removed features that are no longer needed.
+
+| Setting | Needed for |
+| --- | --- |
+| `DATABASE_URL`, `DIRECT_DATABASE_URL` | The app, and migrations |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Sign-in and storage. The build hands both to the browser. The older `NEXT_PUBLIC_` names still work |
+| `SUPABASE_SECRET_KEY`, `SUPABASE_PRIVATE_BUCKET` | Server-side admin and private files |
+| `APP_URL` | Sign-in and invite links. Required on the live site |
+| `CRON_SECRET` | The daily keep-alive. At least 32 random characters |
+| `MAIL_USER`, `MAIL_APP_PASSWORD` | Emailing invites. Without them, send the link by hand |
+| `GOOGLE_PICKER_CLIENT_ID`, `GOOGLE_PICKER_API_KEY` | Choosing Drive files on phones. Without them, paste a link |
+| `DEEPGRAM_*`, `AZURE_TRANSLATOR_*` | Sermon Captions only |
+
+After changing one, restart `npm run dev`. On Vercel, redeploy.
+
+`APP_ACCESS_USER`, `APP_ACCESS_PASSWORD` and `APP_ACCESS_SESSION_SECRET` belonged to an old shared password. Remove them
+wherever they are still set.
+
+### Keep-alive
+
+Vercel calls `/api/internal/keep-alive` once a day (`vercel.json`) and sends `CRON_SECRET`, so the free Supabase project
+does not pause. Set the secret in Vercel's Production environment. Without it the route answers 503 and does nothing.
+
+### Google sign-in
+
+Supabase handles it, so the Google secret goes in Supabase and never in this app.
+
+1. In Google Cloud, create a Web OAuth client.
+2. Add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI.
+3. In Supabase → Authentication → Providers → Google, enter the client ID and secret.
+4. In Supabase → Authentication → URL Configuration, the Site URL is `https://sndev-mayap.vercel.app`, and Redirect URLs
+   include `https://sndev-mayap.vercel.app/auth/callback`.
+
+Downloaded `client_secret*.json` files are ignored by git. If a secret has been exposed, replace it in Google Cloud.
+
+### Invite emails
+
+Use a Gmail account with 2-Step Verification on, make an **App password** in its Google Account, and put the address in
+`MAIL_USER` and the app password in `MAIL_APP_PASSWORD`.
 
 ### Google Drive file picker
 
-On phones, **Add Google Drive file** (Events, Details) opens Google's file
-picker once these are set. Without them it asks for a pasted link.
+On phones, **Add Google Drive file** (Events, Details) opens Google's file picker.
 
-1. In the Google Cloud project used for sign-in, enable the **Google Picker
-   API** and add the `drive.file` scope under **Google Auth Platform → Data
-   Access**.
-2. Create an **OAuth client** of type Web application. Under Authorized
-   JavaScript origins add `http://localhost:3000` and the deployed address. No
-   redirect URI or secret is needed.
-3. Create an **API key**. Limit it to the Google Picker API and to these
-   websites: `http://localhost:3000/*`, the deployed address with `/*`, and
-   `https://docs.google.com/*`.
-4. Put both in `.env.local` and in the hosting settings, then restart or
-   redeploy:
+1. In the Google Cloud project used for sign-in, enable the **Google Picker API** and add the `drive.file` scope under
+   **Google Auth Platform → Data Access**.
+2. Create an **OAuth client** of type Web application. Under Authorized JavaScript origins add `http://localhost:3000`
+   and the live address. No redirect URI or secret is needed.
+3. Create an **API key**. Limit it to the Google Picker API and to these websites: `http://localhost:3000/*`, the live
+   address with `/*`, and `https://docs.google.com/*`.
+4. Put both in `.env` or `.env.local` and in Vercel, then restart or redeploy.
 
-   ```env
-   GOOGLE_PICKER_CLIENT_ID="your-picker-client-id"
-   GOOGLE_PICKER_API_KEY="your-picker-api-key"
-   ```
+## Workspaces and accounts
 
-### Docker Supabase Auth
+- **New workspace:** sign in, choose Request a workspace, and approve it in the admin panel. The person who asked becomes
+  the Owner.
+- **Platform admin:** set `isPlatformAdmin` to true on the user in the database. There is no screen for it.
+- **New member:** Settings → Members → Invite. The link lasts 30 days and works only for that email.
 
-Use this mode when the app, database, API, and authentication should all run
-against the local Docker Supabase stack.
+`npm run provision:workspace` is older. It still sends Supabase's own invite email, which does not work with this app's
+sign-in, so use a request instead.
 
-1. Add the Google OAuth credentials to the ignored root `.env` file:
+## Releasing
+
+Pushing `main` releases to `https://sndev-mayap.vercel.app`. Apply database changes first. Preview builds of other branches
+fail for now, because the preview environment has no database setting.
+
+## Installing on a phone
+
+It needs an `https` address, so use the live site.
+
+1. Open it on the phone and sign in.
+2. Android (Chrome): menu → Add to Home screen → Install. iPhone (Safari): Share → Add to Home Screen.
+3. Open Mayap from the home screen. On iPhone, sign in once more inside it **with Google**: an email link opens in Safari
+   or the mail app, not in the installed app, and only works in the browser that asked for it.
+
+## When something goes wrong
+
+- **"This link has expired":** the email link was opened in another browser. Ask for a new one, or use Google.
+- **Signed out by itself:** look for `auth.session_lost` in the `npm run dev` window or Vercel's logs. It holds the reason
+  Supabase gave. Supabase keeps its own record under Logs → Auth.
+- **Google's picker or sign-in is blocked after changing a setting:** restart the app, because the security policy is made
+  when it starts.
+- **Server errors:** they use structured logs and OpenTelemetry.
+
+## Local database with Docker
+
+Use this when nothing you do should touch the live database.
+
+1. Add the Google sign-in details to the ignored `.env`:
 
    ```env
    SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID="your-google-client-id"
    SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET="your-google-client-secret"
    ```
 
-2. In the same Google Cloud web OAuth client, add:
-
-   - Authorized JavaScript origin: `http://localhost:3000`
-   - Authorized redirect URI: `http://127.0.0.1:54321/auth/v1/callback`
-
-   Google returns to Supabase at the second URL. Supabase then returns to the
-   app at `http://localhost:3000/auth/callback`; the app callback does not
-   belong in Google's redirect URI list.
-
-3. Launch local Supabase and Next.js together:
+2. In the same Google client, add the JavaScript origin `http://localhost:3000` and the redirect URI
+   `http://127.0.0.1:54321/auth/v1/callback`.
+3. Check that `SUPABASE_URL` in `.env.local.docker` is `http://127.0.0.1:54321`.
+4. Start it:
 
    ```powershell
    npm run dev:docker
    ```
 
-`npm run dev:docker` starts Docker Desktop automatically on Windows when needed, waits
-for its daemon, starts the local Supabase Docker stack (excluding the optional
-Vector log collector), then loads
-`.env.local.docker`, and applies the checked-in Prisma migrations before Next.js
-starts. On a fresh local database, it safely bootstraps the Prisma baseline before
-applying future migrations. Those process variables override hosted values in `.env.local`, keeping the OAuth callback on
-`http://localhost:3000/auth/callback`.
+It starts Docker Desktop on Windows when needed, starts the local Supabase, loads `.env.local.docker` over `.env.local`,
+applies the migrations and starts the app.
 
-### Importing a Remote Workspace Locally
+### Copying a workspace to it
 
-To copy only the remote workspaces where a locally signed-in user has active
-membership, first create a local Auth account by signing in at
-`http://localhost:3000`. Then, after making a local database backup, run:
+Sign in locally first so you have a local account, make a backup of the local database, then run:
 
 ```powershell
 node scripts/import-remote-workspace.mjs --email owner@example.com --apply --reset-local
 ```
 
-This replaces local app tables only. It preserves local Supabase Auth, maps the
-matching app user to the local Auth identity, and skips encrypted integrations
-and file-backed records until Storage objects are copied separately.
+It replaces the local app tables only, with the workspaces that account belongs to. It skips encrypted integrations and
+files. It copies real people's details to your computer, so remove them when you are done.
 
-The deployed app remains separate: Vercel must use the hosted Supabase URL,
-the hosted Supabase Site URL stays `https://sndev-worship-flow.vercel.app`, and
-its redirect allowlist includes
-`https://sndev-worship-flow.vercel.app/auth/callback`.
+### Sermon Captions (hidden)
 
-## Environment
+Nothing here works while `CAPTIONS_ENABLED` is false. Kept for when it comes back.
 
-Required:
-
-- `DATABASE_URL`: pooled application connection
-- `DIRECT_DATABASE_URL`: direct connection for Prisma migrations
-
-Optional:
-
-- `APP_URL`: public application URL, used for shared caption links
-- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`: Supabase sign-in, realtime features and storage. The build
-  hands both to the browser, which needs them to sign in. The older `NEXT_PUBLIC_` names still work.
-- `MAIL_USER` and `MAIL_APP_PASSWORD`: the Gmail account invites are sent from, and its app password (Google
-  Account, 2-Step Verification on, then App passwords). Without them, invites still work with a link sent by hand.
-  In production `APP_URL` must be set too, because the emailed link uses it.
-- `SUPABASE_SECRET_KEY`: server-only Supabase admin key
-- `OPENAI_API_KEY`: AI-assisted lyric cleanup and image generation
-- `CRON_SECRET`: server-only secret (at least 32 random characters) that protects
-  `/api/internal/keep-alive`. Vercel Cron calls that route once a day (`vercel.json`) and sends the
-  secret as a bearer token; the route makes one small database write so a Supabase Free project is
-  not paused for inactivity. Set it in the Vercel project's Production environment. Without it the
-  route answers 503 and does nothing.
-- `GITHUB_TOKEN`: server-only token with Issues write access for sending user
-  reports to `Sijan079/WorshipFlow`; create the `issue` and `feedback` labels
-  in that repository before enabling submissions
-- `WORKSPACE_INTEGRATION_ENCRYPTION_KEY`: server-only key used to encrypt workspace AI integration overrides
-- `SUPABASE_SECRET_KEY` and `SUPABASE_PRIVATE_BUCKET`: private generated-output storage
-- `WORSHIP_WORKSPACE_SLUG`: fallback workspace slug for local jobs; normally
-  leave this as `default`
-- `GEMINI_API_KEY` and `GEMINI_BACKGROUND_VIDEO_MODEL`: optional video
-  generation configuration
-- `MEDIA_GENERATION_VIDEO_HOURLY_LIMIT` and
-  `MEDIA_GENERATION_VIDEO_DAILY_LIMIT`: optional video generation limits
-
-Removed authentication settings:
-
-- `APP_ACCESS_USER`
-- `APP_ACCESS_PASSWORD`
-- `APP_ACCESS_SESSION_SECRET`
-
-These belonged to the retired shared-password gate and should be removed from
-local and deployment environments. Supabase Auth is now the only supported
-application authentication mechanism.
-
-See `.env.example` for the complete list.
-
-### Google OAuth setup
-
-Google sign-in is handled by Supabase Auth. The downloaded Google OAuth client
-JSON (for example, `client_secret*.json`) is local setup material only; the app
-does not read it. The repository ignores those files. Never copy the client
-secret into source code, a `NEXT_PUBLIC_*` variable, or this repository.
-
-1. In Google Cloud Console, create or select a Web OAuth client.
-2. Add Supabase's callback URL as an authorized redirect URI:
-   `https://<project-ref>.supabase.co/auth/v1/callback`.
-3. In Supabase Dashboard → Authentication → Providers → Google, enable Google
-   and enter the client ID and client secret from the local JSON file.
-4. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the local `.env` and deployment
-   environment. Set `APP_URL` to the app's public URL for callback redirects.
-
-The Google client secret belongs in Supabase's server-side provider settings,
-not in the app's environment variables. The app only receives Supabase's
-public URL and publishable key in the browser. If the secret has been exposed,
-rotate it in Google Cloud Console before continuing.
-
-## Authentication and Workspaces
-
-Supabase Auth provides user sessions. Each church is a
-workspace addressed at `/w/{workspaceSlug}`. Access requires an active
-workspace membership. Owners and Admins
-invite by email in Settings: the app emails a link, and also shows it to send by hand. It works for 30 days and only for
-someone signed in with that email. Members see only
-what their per-module, per-action grants allow; the Member default for new
-modules is no access. Accounts are for the church's tech team; congregants do
-not log in and will see only the public site.
-
-Provision a workspace with:
-
-```powershell
-npm run provision:workspace -- --name "Example Church" --slug example --owner-email owner@example.com
-```
-
-See [Architecture](docs/core/Architecture.md) for the tenancy boundary and
-[Access and privacy](docs/core/Access-and-Privacy.md) for roles and grants.
-
-### Mayap UI check (branch `mayap-ui-check`)
-
-The landing page, sign-in, Workspaces and the app frame use the Mayap trial
-design (`src/styles/mayap.css`, `src/features/mayap/`). Sign-in is real.
-People, Teams and Settings show sample data and save nothing. The old modules
-are hidden from `/w/{workspaceSlug}`; their code and data are kept. See
-`docs/changes/20261222-mayap-ui-check.md`.
-
-**Install on a phone.** A phone can only install the app from an `https`
-address, not from `localhost`. Use a Vercel preview of the branch:
-
-1. In Supabase, Authentication → URL Configuration, add the preview address
-   (for example `https://*-<team>.vercel.app/**`) to the Redirect URLs.
-2. In Vercel, check that the Preview environment has the Supabase variables and
-   that Deployment Protection does not put a Vercel login in front of the
-   preview.
-3. Open the preview on the phone and sign in. Google is the better test: the
-   built-in Supabase email sender allows only a few emails an hour.
-4. Android (Chrome): menu → Add to Home screen → Install. iPhone (Safari):
-   Share → Add to Home Screen.
-5. Open Mayap from the home screen. On iPhone the installed app keeps its own
-   storage, so sign in once more inside it, **with Google**. An email link opens
-   in Safari or the mail app's own browser, not in the installed app, and the
-   sign-in only works in the browser that asked for the link; elsewhere it shows
-   "This link has expired". The same can happen on any phone whose mail app opens
-   links in its own browser.
-
-**Sign-out logging.** When a request carries a Supabase session cookie that no
-longer works, the proxy logs one `auth.session_lost` line with the reason Supabase
-gave (for example `refresh_token_already_used`). Look for it in the `npm run dev`
-window or in Vercel's runtime logs. Supabase keeps its own record under Logs →
-Auth.
-
-## Commands
-
-```powershell
-npm run dev       # Local Next.js with hosted Supabase
-npm run dev:docker # Local development with Docker Supabase
-npm run build     # Prisma generation and production build
-npm run lint      # ESLint
-npm test          # Security and domain checks
-```
-
-## Design Rules
-
-See [DESIGN.md](DESIGN.md) for the visual contract.
-Use semantic tokens, real domain data, restrained motion, visible focus states,
-and purposeful containment. Avoid ornamental gradients, glow, fake metrics,
-badge spam, repeated eyebrow copy, unnecessary card grids, and nested modal
-surfaces. Many users are elderly: favor plain wording and large targets.
-
-## Near-Term Direction
-
-Follow [docs/core/Roadmap.md](docs/core/Roadmap.md): finish deploying People and
-Ministries (applying the queued Servant drop), then a daily database keep-alive,
-Events repeat and headcounts, Announcements, and the public Page Builder site.
+- **Running it:** open `/w/{workspaceSlug}/captions` on the booth PC, choose the input with the options button, then
+  **Start captions**. A short drop recovers by itself, and a reload reconnects to the same session. Closing the tab or
+  sleep ends it. Follow `docs/worship/captions-booth-checklist.md` first.
+- **Listener link:** each workspace has one lasting link, `/captions/live/<token>`, with a QR code. It is built from
+  `APP_URL`, which must be the public https address. Regenerate link (Owner and Admin) stops every old one.
+- **Limits:** one session per workspace, ending after four hours. The last ten lines stay readable for one hour and are
+  erased within a day.
+- **Live database:** from `npm run dev`, Start asks for an extra confirmation, because test captions would appear on the
+  real link.
+- **Permissions:** View, Operate and Share, given to Members by an Admin.
+- **Keys:** `DEEPGRAM_API_KEY` (needs Member permission), `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION`. For balances,
+  `DEEPGRAM_PROJECT_ID` and a separate `DEEPGRAM_BILLING_API_KEY`. None may use a `NEXT_PUBLIC_` name.
+- **Where audio goes:** from the booth browser to Deepgram; the text goes through Mayap to Azure. Listeners get English
+  text only.
+- **Usage:** Settings, Usage shows the month's Azure characters. It never stops a broadcast by itself; the monthly cap is
+  `CAPTION_MONTHLY_CHARACTER_CAP`.

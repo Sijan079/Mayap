@@ -173,9 +173,6 @@ export function runCaptionUiTests() {
 
   // No cards inside cards. A surface (the page card, a dialog) holds panels that extend vertically,
   // divided by hairline rules, never another bordered or rounded box. Floating popovers are exempt.
-  const design = readFileSync(join(process.cwd(), "DESIGN.md"), "utf8");
-  assert.match(design, /Never nest cards/);
-  assert.match(design, /panel/i);
   const NESTED_BOX = /rounded-\[var\(--radius-card\)\]|\bborder border-|\brounded-(md|lg|xl)\b/;
   for (const file of ["audio-help.tsx", "caption-preview.tsx"]) {
     assert.doesNotMatch(read(file), NESTED_BOX, `${file} must not draw a box inside its surface`);
@@ -296,33 +293,8 @@ export function runCaptionUiTests() {
   // The quiet Delete style is untouched: Settings, People, the error list and the Formatter use it.
   const quietStart = dangerCss.indexOf(".ui-btn-danger {");
   assert.match(dangerCss.slice(quietStart, dangerCss.indexOf("}", quietStart)), /background: transparent/);
-  assert.match(readFileSync(join(process.cwd(), "DESIGN.md"), "utf8"), /`ui-btn-danger-solid`[^.]*is Built/);
 
-  // The feel and the reasoning behind this screen are written down in DESIGN.md, so the next screen
-  // starts from them. Each decision keeps its "why".
-  const feel = readFileSync(join(process.cwd(), "DESIGN.md"), "utf8");
-  assert.match(feel, /^## Feel and reasoning/m);
-  for (const phrase of [
-    "One screen, no tabs",
-    "The next action sits at the top right",
-    "Quiet controls",
-    "A status is a signal",
-    "Information on request",
-    "Help is closed by default",
-    "Never nest cards",
-    "A deliberate action needs an aware yes",
-    "Yes, I am sure",
-    "default to Cancel",
-    "Things open and close smoothly",
-    "One link, one control",
-    "Checking a new screen",
-  ]) {
-    assert.ok(feel.includes(phrase), `DESIGN.md should record: ${phrase}`);
-  }
-  // DESIGN.md keeps the feel, one line per decision, and the checklist. The reasoning lives in a log
-  // by topic (not one file per page), where every decision keeps its why.
-  assert.match(feel, /docs\/design\/decisions\.md/);
-  assert.ok((feel.match(/\*\*Why:\*\*/g) ?? []).length < 3, "DESIGN.md should link to the log, not repeat every why");
+  // The reasoning behind this screen lives in a log by topic, where every decision keeps its why.
   const log = readFileSync(join(process.cwd(), "docs", "design", "decisions.md"), "utf8");
   assert.ok((log.match(/\*\*Why:\*\*/g) ?? []).length >= 12, "Each recorded decision keeps its why");
   for (const topic of ["## Pages and structure", "## Controls", "## Status", "## Information", "## Help", "## Dialogs and confirmations", "## Motion", "## Unity and wording"]) {
@@ -332,18 +304,6 @@ export function runCaptionUiTests() {
   assert.match(log, /An element that does the same job looks and behaves the same everywhere in the app/);
   assert.match(log, /Status: (Built|Trial|Target)/);
 
-  // The rules the grilling session settled are in DESIGN.md in their agreed words.
-  assert.match(feel, /destructive or disruptive to an operation/);
-  assert.match(feel, /Dialog titles are in Title Case/);
-  assert.match(feel, /Pages that are not lists/);
-  assert.match(feel, /Cancel[^.]*Done|Done[^.]*Cancel/);
-  assert.match(feel, /Things travel from where they were to where they are, and never jump/);
-  assert.match(feel, /Design unification pass/);
-  assert.doesNotMatch(feel, /Dialog titles: Audio Input is in Title Case at the owner's request/);
-  assert.doesNotMatch(feel, /accent text on hover\. It is never a status color/);
-  const roadmap = readFileSync(join(process.cwd(), "docs", "core", "Roadmap.md"), "utf8");
-  assert.match(roadmap, /10\. \*\*Design unification pass/);
-  assert.match(roadmap, /13\. \*\*Rewrite `AGENTS\.md` and `README\.md`/);
   assert.match(readFileSync(join(process.cwd(), "docs", "changes", "20261027.md"), "utf8"), /Feel and reasoning/);
 
   // Changing DESIGN.md is never done alone: it goes through a grilling session with the owner first.

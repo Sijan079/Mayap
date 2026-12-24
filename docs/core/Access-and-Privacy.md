@@ -1,98 +1,89 @@
 # Access and Privacy
 
-Baseline: 2026-10-26, revised same day (see `docs/changes/20261026.md`).
-Later changes are recorded in `docs/changes/YYYYMMDD.md`.
+Baseline: 2026-12-24. Later changes are recorded in `docs/changes/YYYYMMDD.md`.
 
-## Accounts
+## Who has an account
 
-Accounts (`User`) are tech-team accounts. Congregants do not log in. The tech
-team enters and edits all People data; congregants only see the public site.
+Group leaders and attendance checkers. The people on the list do not log in. Anyone can sign in, but signing in alone
+opens nothing: a person needs an approved workspace or an invite.
 
-## Roles and grants
+## Roles
 
-- Workspace roles stay Owner, Admin, Member.
-- Per-person, per-module, per-action grants stay, with workspace-level Member
-  defaults. Only Owner/Admin can administer grants. Every route handler enforces
-  the check itself; the proxy does not authorize.
-- Module PEOPLE (built, step 2) with grantable actions VIEW, CREATE, and EDIT
-  (edit includes archive). Member default: no access. Create and Edit also
-  require View. **Hard delete is not grantable**: only Owner and Admin can
-  permanently delete a person. Owner/Admin have full access. Team-leader scoped
-  access (a leader sees only their ministry) is a later addition.
-- Ministries follow PEOPLE (decided 2026-10-26). Give them their own grants only
-  if a real need appears. Rules live in
-  `src/features/people/people-access-rules.ts`, enforced per route handler with
-  `requirePeopleAction`.
-- Module ANNOUNCEMENTS (built, step 7) with grantable actions VIEW, CREATE, EDIT,
-  DELETE, and PUBLISH. Member default: no access, so an Owner grants them. Every
-  action also requires View, and Edit is needed alongside Publish to change an
-  announcement. Create and Edit save drafts. Only Publish can publish, unpublish,
-  or change the website switch; someone with Edit but not Publish who changes a
-  published announcement sends it back to Draft. Only a draft can be deleted.
-  Anyone with View sees drafts inside the app. Rules live in
-  `src/features/posts/post-rules.ts` and are enforced per route handler with
-  `requireAnnouncementAction`. The public site must use `isPubliclyVisible`.
-- Site management (pages, posts, publish) is a module with its own actions
-  (VIEW, CREATE, EDIT, DELETE, PUBLISH). Exact enum names are set in
-  `Data-Model.md`.
+| | Owner | Admin | Member | Checker of an event |
+| --- | --- | --- | --- | --- |
+| See People and Teams | Yes | Yes | Only if granted | No |
+| Add or edit people and teams | Yes | Yes | Only if granted | No |
+| Import and export People | Yes | Yes | No | No |
+| Add, rename or archive fields | Yes | Yes | No | No |
+| See values of Admins only fields | Yes | Yes | No | No |
+| Add, edit, reassign or delete events | Yes | Yes | No | No |
+| Open an event: attendance and details | Yes | Yes | No | That event only |
+| See the attendance report | Yes | Yes | No | No |
+| Invite Members, see emails | Yes | Yes | No | No |
+| Invite or remove an Admin | Yes | No | No | No |
 
-## Public site
+- A Checker is a workspace member with a login, chosen per event. They get names, teams and marks, and nothing else
+  from People. A visitor they add becomes a Person.
+- Attendance can be taken on the day of the event or later, never before.
+- A Member with no access to People opens on Events and sees only the events they check.
+- Every member can see who is in the workspace. Members see no emails but their own.
+- People grants are VIEW, CREATE and EDIT (edit includes archive and restore); the last two also need VIEW. Teams
+  follow People. There is no screen for granting them to a Member yet.
+- **Deleting a person for good is for Owners and Admins only.** An older route still does it, and no Mayap button
+  uses it.
 
-- Served without login at `/c/{workspaceSlug}`.
-- Opt-in per item: an announcement, event, post, or page is public only when
-  marked public (and, for announcements and posts, published).
-- `Person`, ministry membership, birthdates, baptism records, attendance, and
-  service assignments never appear on the public site. Public routes read only
-  a small set of public-safe fields, and no public route may query those
-  tables. A test must prove this.
-- Visibility switch per church: **indexable** (search engines may list it) or
-  **unlisted** (`noindex`, no sitemap). Default unlisted. `noindex` is a request
-  to well-behaved crawlers, not access control; the URL can still be shared.
-  Nothing private ever goes on the public site.
-- Page content is structured blocks, not raw HTML, to avoid stored cross-site
-  scripting. Rich text is a restricted subset.
-- Public endpoints are rate limited and cached.
+### Platform admin
 
-## Names for service pickers
+A flag on the user (`isPlatformAdmin`), set by hand. It opens `/admin`: approve or reject requests, turn a workspace
+off or on, delete one that is off (its name must be typed). It does not open a workspace's people; for that they
+must be a member.
 
-`/api/people/names` returns only an id and a display name ("Bro.", "Sis." or "Ptr." by gender
-and the Pastors ministry, then first and last name) for people who are not Archived or
-Inactive. Any member of the workspace can read it, because building a service must not need
-access to the People directory. It never returns birthdates, baptism details, or anything else
-from the directory, and it never appears on the public site.
+## Rules for every route
 
-`/api/ministries/options` is the same kind of endpoint for a service's ministry choice: any
-workspace member can read the active ministries (id, code, label, and whether it is service-only)
-and nothing about their members.
+- Check the signed-in user, then active membership, role and grant, inside the handler. The proxy does not
+  authorize, and hiding a button or an address is not access control.
+- A route that changes something also checks that the request came from our own site (`requireSameOrigin`). Mayap, admin
+  and invite routes do. **Not yet:** asking for a workspace, changing a member or their grants, and the older routes
+  (`people`, `ministries`, `settings`, `pap`, `feedback`, `error-notifications`, captions). See Known problems in
+  `Roadmap.md`.
+- Name the workspace in every read and write.
+- Remove what the person may not see on the server, not on the screen.
+- Say "not found" for something in another workspace.
+- Nothing without a login reads People, Teams, Events or Attendance.
 
-## Hiding the admin app is not security
+## Invites
 
-The app at `/w/{slug}` is not protected by its path being unknown. Every request
-needs a login, workspace membership, and a role/grant check inside the route
-handler.
+- Tied to one email, used once, and good for 30 days. The access it gives does not run out.
+- Joining never changes a role someone already has, and never lets a suspended person back in.
+- A link opened with the wrong email, or an old one, does not name the workspace.
+- One person can send 50 a day.
 
-## Privacy baseline
+## Private details
 
-Birthdates, baptism records, and church membership are personal data about
-religious affiliation. If the church operates in the Philippines, the Data
-Privacy Act likely treats religious affiliation as sensitive personal
-information. This is an unverified reading, not legal advice; get qualified
-advice before onboarding churches other than the first.
+Birthdays, baptism, contact details, notes and attendance say something about someone's religion, and many of the
+people are minors. In the Philippines the Data Privacy Act likely treats religious affiliation as sensitive. This is
+an unchecked reading, not legal advice; **get qualified advice before another church joins.**
 
-First-cut minimum:
+- Phone, email and notes are read for one person at a time and never sent with a list.
+- In an export, only name, status and teams start ticked.
+- The app records who added or changed a person. It does not record who looked.
+- Search text is never put in the address, because names do not belong there.
+- Nothing is cached on the phone.
+- Workspaces never see each other's people.
+- Never copy real names or details into docs, tests, sample data, design files or logs.
 
-- Record who created, edited, or deleted a person, and when.
-- Owner/Admin can export a person's data and permanently delete it.
-- No on-screen "why we collect this" note (removed at the owner's request on
-  2026-10-26). Access control, the edit record, and admin-only delete carry the
-  baseline; revisit before onboarding other churches.
-- Viewing is not logged yet.
-- Member records are never visible across workspaces.
+## Google Drive
 
-## Other rules kept
+Google decides who can open a file. The app sees only the files a person picks, stores a name and a link, and never
+saves the Google token. A link in an event is not a permission to open the file.
 
-- Event conflict warnings never block an organizer's decision to proceed.
-- Captions keep their own VIEW and OPERATE permissions, plus SHARE ("Share captions link", needs VIEW, off for Members
-  by default, set in Settings → Membership). Regenerating the viewer link is Owner and Admin only. The public viewer
-  returns caption text only.
-- Secrets (provider keys, OAuth client secrets, DB dumps) are never committed.
+## Secrets
+
+- Provider keys, mail passwords, OAuth secrets and database dumps are never committed.
+- Secrets never use a `NEXT_PUBLIC_` name. The browser gets only the Supabase address and publishable key, and on an
+  event page the two picker settings, so the picker key must be limited to our sites in Google Cloud.
+
+## Hidden: Sermon Captions
+
+Keeps its own VIEW, OPERATE and SHARE permissions. Its viewer returns caption text only, and only an Owner or Admin can
+replace the link. All of it answers 404 while hidden.

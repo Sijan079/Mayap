@@ -1,129 +1,94 @@
 # Product
 
-Baseline: 2026-10-26, revised same day (see `docs/changes/20261026.md`).
-Later changes are recorded in `docs/changes/YYYYMMDD.md`.
+Baseline: 2026-12-24, when the owner accepted the December direction as permanent. It replaces the WorshipFlow
+baseline of 2026-10-26, which stays in git history. Later changes are recorded in `docs/changes/YYYYMMDD.md`.
 
-## What WorshipFlow is
+## What Mayap is
 
-A church management system (CMS) for multiple churches, with a public church
-website per church. Each church is a workspace. It started as a worship-service
-preparation tool; that work is now one module (Worship) inside a broader church
-workspace.
+Mayap (Kapampangan for "good", Psalm 34:8) is an invite-only web app where a church group keeps its people, teams,
+events and attendance in one place. It can be installed on a phone from the browser. It is not in any app store.
 
-Why the change: most of the original production functions (song formatting,
-praise-item retrieval) are used rarely, because the church's songs are already
-formatted. The product needed a daily-use purpose.
+It began as WorshipFlow, a worship-service tool and then a plan for a whole church system with a public website.
+That was too wide. The need that comes back every week is smaller: who is in our group, what is on, and who came.
 
 ## Who it is for
 
-- First: one church (Angeles City Bible Church), whose attendees are largely
-  seniors aged 60+ who are not tech-savvy.
-- Congregants do not log in. The tech team (Owner/Admin and granted Members)
-  manages all data. Congregants see only the public church site.
-- Later: other churches, each as its own workspace. Workspaces are created by
-  hand (admin provisioning). No self-serve signup, billing, or onboarding until
-  the CMS works for one real church.
+- First: the youth of Angeles City Bible Church, then its other groups.
+- Users are group leaders and attendance checkers, mostly under 30 and on phones. Older people use it too.
+- The people on the list do not log in. Many are minors, so their details are treated as sensitive.
 
-## Two surfaces
+## What a workspace is
 
-- **App** at `/w/{workspaceSlug}`: login required, used by the tech team.
-- **Public site** at `/c/{workspaceSlug}`: no login, anyone with the URL.
-  Unlisted by default; a per-church switch makes it indexable by search engines.
+A workspace is **one group inside a church** (youth, choir, a cell group), not a whole church. Everything in it stays
+in it. Someone in two groups is entered in each. Nothing built now may assume that a workspace can never have a
+parent, because a church may one day own several.
 
-## Modules (first cut)
+Anyone who signs in can ask for a workspace. The platform admin (the app's owner) approves or rejects it.
 
-| Module | Purpose |
+## What is in the app
+
+| Part | What it does |
 | --- | --- |
-| People | Directory of persons: members, regular attendees, visitors |
-| Ministries | Groups people serve or belong to (Youth, Ladies, Men's, Tech, Music, Pastors, ...) |
-| Events | Calendar of church activities, with optional repeat |
-| Announcements | Church-wide announcements, manually authored |
-| Page Builder | Public church website: pages built from blocks, plus posts. Internally the data models are named Site* |
-| Worship | Sub-navigation: Services, Songs, Media Tools, Captions |
-| Dashboard | Four plain summary cards |
-| Settings | Workspace, membership, templates, integrations, usage, site visibility |
+| Workspaces | Your workspaces, asking for a new one, joining by invite |
+| People | The group's list: add, edit, archive, search, filter by team, import and export |
+| Teams | Smaller groups inside the group, each with an optional leader |
+| Events | One list of dates with a type and a Checker, single or weekly |
+| Attendance | Marking who came to an event, and a report of who has been coming |
+| Settings | The group's own person fields, its members and invites |
+| Admin | Platform admin only: requests, and turning workspaces off, on, or deleting them |
 
-### Dashboard cards
+## How it behaves
 
-1. This week's service status
-2. Upcoming events
-3. Latest service headcount (or "not recorded")
-4. Roster counts by person status (Visitor, Regular, Member, Inactive, Archived)
+### People
 
-Each links into its module. No charts or trends until there is enough data.
+- Only a first and last name are required. Built-in details: status, birthday, gender, baptism, phone, email, notes.
+- A group can add its own fields (Text, Number, Date, Yes or no). A field belongs to the whole workspace, so every
+  person has it, but an empty one is not shown. Its type is fixed once made. It can be limited to Admins.
+- People, teams and fields are archived, never deleted, and restoring is one tap.
+- Import reads Excel or CSV, shows a preview, flags duplicates, and saves nothing until confirmed. Export lets the
+  person choose columns; anything sensitive starts unticked.
 
-### Page Builder (the public site)
+### Status
 
-- Pages are edited in a WordPress-style stack-of-blocks editor: text is typed directly on the page, other
-  blocks open a settings panel (a bottom sheet on phones), with autosave, undo and redo, and a Preview with
-  phone, tablet and desktop widths. Blocks: paragraph, heading, list, quote, image, button, spacer,
-  announcements list, events list, service times, contact, and layout blocks: Section (a full-width band with a
-  background that holds blocks), Cover (a hero picture with text and buttons on top), Columns (2 to 4, stacked
-  on phones) and Carousel (2 to 12 cards that scroll sideways, no autoplay; used for things like the ministries). Blocks can be content width (720 px), wide (1200 px) or full width. A fixed site header and footer
-  with a call-to-action button, a Look section in Website settings (5 colour sets, 2 font styles, a logo), a "show
-  the page title" switch, "make this the home page", and starter pages (Blank, Homepage, Plan your visit, About
-  us). See `docs/changes/20261030.md` items 16 to 19. Options are only left or centre alignment and
-  normal or large text. Posts are a content type (see Announcements above) with title, body, publish date,
-  and a public flag; Articles are a separate step after the editor.
-- A church has many pages (at most 20, with at most 100 blocks each, nested ones included) and a header menu built from its
-  published pages in an order the church sets. Addresses come from page titles. The first page is the home
-  page and cannot be deleted; other pages are deleted only as drafts. Each page has an optional search
-  description. A second person opening a page being edited gets view-only.
-- Images are converted to WebP, shrunk to 1600 px wide, limited to 10 MB, and need alt text. Links allow only
-  http, https, tel and mailto.
-- Public only by opt-in per item. People data never appears.
-- No custom HTML, CSS, or JavaScript, and no themes beyond a logo and a color
-  and font preset (5 colours, 2 fonts). A ready-made home page ships with each new church as an ordinary,
-  editable page.
-- It is built after Announcements and is the roadmap step most likely to slip.
+- **Visitor** is a guest. **Regular** has attended for about two months. **Inactive** has not been seen for about two
+  months. **Member** is set by hand.
+- Today every status is set by hand. The two-month rules are decided but not built (see Roadmap).
 
-### Worship
+### Events
 
-Sub-navigation: Services, Songs, Media Tools, Captions. Services is the
-flagship and keeps its template-driven, strict stored-order blocks. Tools stay,
-but each is being rethought individually (see Roadmap). They remain tools inside
-Worship; they are not standalone modules.
+- One list: today and coming dates first, then past ones, newest first. Types are the filters.
+- Each group has its own event types. It starts with Sunday School, Prayer Time and Fellowship.
+- Weekly makes 26 dates. A change or a delete applies to one date, or to that one and the later ones.
+- A past event that was never finished shows **Not done** until someone marks it as done.
+- Every event, whatever its type, can hold a title, details and up to 20 Google Drive files, filled in later by
+  whoever needs to. A Fellowship's plan and report are files here. There is no separate plan or report record.
 
-- Background generator: moving from AI generation toward a curated per-workspace
-  library of images and 1080p video loops. AI generation may return later as an
-  "add to library" action once cost and provider are decided.
-- Phone transfer, comment card, QR generator: kept, refined first.
-- Song formatter, resize image, background removal: kept. The Song Formatter has one active investment: making any song
-  ready for a presenter app (FreeShow first, built; ProPresenter after a tested sample). See
-  `docs/changes/20261102-formatter.md`.
-- Captions: optional module behind its own permissions and flag. One stable link per church (shared as a QR code)
-  serves the congregation; Start and Stop only control whether captions are live.
+### Attendance
 
-## Behaviors that define the product
+- It lives inside an event. A person is Present or Absent; there is no Excused.
+- One tap marks someone, and each tap saves. Done counts everyone still unmarked as absent.
+- Teams only filter the list. People who came to the last two events are listed first.
+- A visitor added on the spot becomes a person with the status Visitor.
+- The rate is the finished dates someone attended, out of the finished dates on which they have a mark, so people
+  who joined later are not marked down.
 
-- Attendance is a headcount. A worship service has one optional headcount field.
-  Events have an optional per-occurrence headcount. Named check-in is an
-  optional per-church setting for events only, never required.
-- Events: every event has a start and an end and may span several days.
-  Repeat: None, Daily, or Weekly (choose days of the week). No Monthly.
-  Repeat ends on a date or never; open-ended series only keep the next
-  4 months of occurrences. Each occurrence can be edited or cancelled alone.
-  A one-off event covers things like a monthly fellowship whose time varies.
-  Overlapping events warn but never block.
-- Posts are one content type with a kind. An Announcement is a short, timely
-  post: title, body, optional event link, draft/published status, start and end
-  date, public flag. An Article (step 8) is a longer, lasting post with its own
-  page. Both share one publishing flow. Facebook/Instagram text is plain copy-paste
-  text. Auto-publishing to social media is a future feature, not built now.
+### Google Drive
 
-## Deferred (not in the first cut)
+Files stay in Google Drive, which decides who can open them. Mayap keeps the name and the link only.
 
-Giving/finance, pastoral care, small groups, named check-in for worship services,
-visitor follow-up workflows, monthly repeat, "this and all following" editing,
-congregant logins and profiles, event RSVP, auto-publishing to social media,
-custom domains for the public site, a free-form or custom-code page builder (the WordPress-style block editor is in scope), galleries, video and embeds, revision history,
-self-serve church signup and billing, AI background generation, charts and
-trends on the Dashboard, the desktop (Tauri) app and any local SQLite sync path.
+## Removed
 
-## Rules carried over from the old product
+Worship services, songs and the song formatter, media tools, announcements, the older events and the public church
+website were removed from the code on 2026-12-22. Their tables and data are kept until a backup is made. They are
+not planned to return.
 
-- A WorshipService is one real service; new services copy active template blocks
-  in order and render in strict stored order. Do not hard-code a global sequence.
-- Services and Events are separate objects. Do not stretch WorshipService to cover
-  unrelated church activities.
-- Generated outputs and automation jobs are stored records, not UI-only state.
+**Sermon Captions is hidden, not removed.** Its code and data stay, and every address of it answers 404.
+
+## Later, not now
+
+Live Google Sheets sync, a church level above workspaces, finances, a left-handed layout.
+
+## Not planned
+
+Chat, push notifications, social features, logins for the people on the list, event sign-up, a page builder,
+self-serve billing, a desktop app, an app store release.

@@ -204,10 +204,7 @@ export async function runCaptionEngineTests() {
   assert.match(button, /size-8|h-6 w-6|h-7 w-7/);
   assert.doesNotMatch(button, /apiFetch|fetch\(|useRef|sessionStorage|#[0-9a-fA-F]{3,8}\b/);
 
-  // The design record: purple also marks something running live for you, and the button is logged.
-  const design = read("DESIGN.md");
-  assert.match(design, /also marks something running live for you/);
-  assert.match(design, /one floating button/i);
+  // The button is logged in the design record.
   const log = read("docs", "design", "decisions.md");
   assert.match(log, /### The floating live button/);
   assert.match(log, /Status: Built/);
