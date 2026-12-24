@@ -166,7 +166,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
         {people.map((person) => (
           <li key={person.id} className={`relative flex items-center ${archivedView ? "" : "hover:bg-my-sand"}`}>
             {selectable ? (
-              <label className="relative z-10 flex min-h-16 shrink-0 cursor-pointer items-center pl-4 pr-1">
+              <label className="relative z-10 -mr-1 flex min-h-16 w-11 shrink-0 cursor-pointer items-center pl-4">
                 <input type="checkbox" aria-label={`Select ${person.name}`} checked={picked.has(person.id)} onChange={(event) => tick([person.id], event.target.checked)} className="h-5 w-5 accent-my-brand" />
               </label>
             ) : null}

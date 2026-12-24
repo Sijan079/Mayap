@@ -39,6 +39,9 @@ export function runMayapConsistencyTests() {
   // Events is weekly work, so phones show it in the bottom bar.
   assert.match(readFileSync(`${ROOT}/app/app-shell.tsx`, "utf8"), /const PHONE_TABS = 3;/);
 
+  // Every tap target on a phone is at least 44px, so the People checkbox label is w-11.
+  assert.match(readFileSync(`${ROOT}/app/people-screen.tsx`, "utf8"), /<label className="[^"]*\bmin-h-16 w-11 shrink-0\b/, "phone checkboxes are 44px wide");
+
   // The older global rule resets the font of every control, which cancels Tailwind's font classes.
   const css = readFileSync("src/app/globals.css", "utf8").replaceAll("\r", "");
   const reset = /([^{}]+)\{\s*font: inherit;\s*\}/.exec(css)?.[1] ?? "";
