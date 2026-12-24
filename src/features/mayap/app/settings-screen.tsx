@@ -1,16 +1,17 @@
 "use client";
 
-import { Check, UserPlus } from "lucide-react";
+import { Check } from "lucide-react";
 import { HeaderButton } from "@/features/mayap/ui/parts";
-import { avatar, card, chipRole, count, field, heading, initials, label, page, title } from "@/features/mayap/ui/styles";
+import { card, field, heading, label, page, title } from "@/features/mayap/ui/styles";
+import type { InviteRecord } from "@/features/mayap/members/invite-rules";
 import type { MemberRecord } from "@/features/mayap/members/member-view";
+import type { WorkspaceRole } from "@/lib/workspace-auth";
 import SettingsFields from "./settings-fields";
+import SettingsMembers from "./settings-members";
 
-// The name and members are real. Renaming the workspace and inviting are not built yet, so their buttons are off.
+// Renaming the workspace is not built yet, so its button is off.
 
-const roleLabel = { OWNER: "Owner", ADMIN: "Admin", MEMBER: "Member" } as const;
-
-export default function SettingsScreen({ workspaceSlug, workspaceName, members }: { workspaceSlug: string; workspaceName: string; members: MemberRecord[] }) {
+export default function SettingsScreen({ workspaceSlug, workspaceName, members, invites, role }: { workspaceSlug: string; workspaceName: string; members: MemberRecord[]; invites: InviteRecord[]; role: WorkspaceRole }) {
   return (
     <main className={page}>
       <h1 className={title}>Settings</h1>
@@ -23,25 +24,7 @@ export default function SettingsScreen({ workspaceSlug, workspaceName, members }
         </div>
       </section>
 
-      <section className={`${card} flex flex-col gap-4 p-4 sm:p-6`}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className={`${heading} flex items-baseline gap-2`}>Members <span className={count}>{members.length}</span></h2>
-          <HeaderButton disabled label="Invite" Icon={UserPlus} />
-        </div>
-        <ul className="m-0 flex list-none flex-col divide-y divide-my-line p-0">
-          {members.map((member) => (
-            <li key={member.userId} className="flex min-h-16 items-center gap-3 py-2">
-              <span className={`${avatar} h-10 w-10 text-sm`}>{initials(member.name)}</span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-semibold">{member.name}</span>
-                {member.email ? <span className="truncate text-sm text-my-ink-muted">{member.email}</span> : null}
-              </span>
-              {member.suspended ? <span className="shrink-0 text-sm text-my-ink-muted">Suspended</span> : null}
-              <span className={chipRole[member.role]}>{roleLabel[member.role]}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <SettingsMembers workspaceSlug={workspaceSlug} members={members} invites={invites} role={role} />
 
       <SettingsFields workspaceSlug={workspaceSlug} />
 

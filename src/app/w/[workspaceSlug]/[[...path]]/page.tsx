@@ -6,10 +6,11 @@ import TeamsScreen from "@/features/mayap/app/teams-screen";
 import EventsScreen from "@/features/mayap/events/events-screen";
 import AttendanceScreen from "@/features/mayap/events/attendance-screen";
 import ReportScreen from "@/features/mayap/events/report-screen";
+import { listInvites } from "@/features/mayap/members/invite-queries";
 import { listMembers } from "@/features/mayap/members/member-queries";
 import { getReport, getSheet, listEvents } from "@/features/mayap/events/event-queries";
 import SettingsScreen from "@/features/mayap/app/settings-screen";
-import { loadPeoplePermissions, requireMayapPeopleView } from "@/features/mayap/people/people-access";
+import { canViewPeople, loadPeoplePermissions, requireMayapPeopleView } from "@/features/mayap/people/people-access";
 import { listPeople, listTeams } from "@/features/mayap/people/people-queries";
 import { ARCHIVED_FILTER, DEFAULT_PAGE_SIZE, peopleFilter } from "@/features/mayap/people/people-view";
 
@@ -40,7 +41,7 @@ export default async function WorkspacePathPage({ params, searchParams }: PagePr
   switch (route) {
     case "":
     case "dashboard":
-      redirect(`/w/${encodeURIComponent(workspaceSlug)}/people`);
+      redirect(`/w/${encodeURIComponent(workspaceSlug)}/${(await canViewPeople(context)) ? "people" : "events"}`);
     case "people": {
       const people = await requireMayapPeopleView(workspaceSlug).catch(() => null);
       if (!people) notFound();
@@ -61,8 +62,8 @@ export default async function WorkspacePathPage({ params, searchParams }: PagePr
       return <TeamsScreen workspaceSlug={workspaceSlug} initial={await listTeams(people)} canEdit={(await loadPeoplePermissions(people)).canEdit} />;
     }
     case "settings": {
-      const [workspace, members] = await Promise.all([prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } }), listMembers(context)]);
-      return <SettingsScreen workspaceSlug={workspaceSlug} workspaceName={workspace?.name ?? ""} members={members} />;
+      const [workspace, members, invites] = await Promise.all([prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } }), listMembers(context), listInvites(context)]);
+      return <SettingsScreen workspaceSlug={workspaceSlug} workspaceName={workspace?.name ?? ""} members={members} invites={invites} role={context.role} />;
     }
     default:
       notFound();

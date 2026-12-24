@@ -3,11 +3,15 @@ import { requireWorkspaceContext, WorkspaceAuthorizationError } from "@/lib/secu
 import type { WorkspaceContext } from "@/lib/workspace-auth";
 import { canPerformPeopleAction } from "@/features/people/people-access-rules";
 
+export async function canViewPeople(context: WorkspaceContext) {
+  const view = await hasModuleAction(context, "PEOPLE", "VIEW");
+  return canPerformPeopleAction(context.role, "VIEW", { VIEW: view, CREATE: false, EDIT: false });
+}
+
 // Every People and Teams read goes through here: an active member of this workspace with the People view grant.
 export async function requireMayapPeopleView(workspaceSlug: string) {
   const context = await requireWorkspaceContext(workspaceSlug);
-  const view = await hasModuleAction(context, "PEOPLE", "VIEW");
-  if (!canPerformPeopleAction(context.role, "VIEW", { VIEW: view, CREATE: false, EDIT: false })) {
+  if (!(await canViewPeople(context))) {
     throw new WorkspaceAuthorizationError(403, "You do not have permission to use People.");
   }
   return context;

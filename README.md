@@ -194,10 +194,10 @@ Required:
 
 Optional:
 
-- `APP_URL`: public application URL used for invitation callbacks
+- `APP_URL`: public application URL, used for shared caption links
 - `NEXT_PUBLIC_SUPABASE_URL` and
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Supabase Auth SSR configuration
-- `SUPABASE_SECRET_KEY`: server-only Supabase admin key for invitations
+- `SUPABASE_SECRET_KEY`: server-only Supabase admin key
 - `OPENAI_API_KEY`: AI-assisted lyric cleanup and image generation
 - `CRON_SECRET`: server-only secret (at least 32 random characters) that protects
   `/api/internal/keep-alive`. Vercel Cron calls that route once a day (`vercel.json`) and sends the
@@ -254,9 +254,11 @@ rotate it in Google Cloud Console before continuing.
 
 ## Authentication and Workspaces
 
-Supabase Auth provides user sessions and email invitations. Each church is a
+Supabase Auth provides user sessions. Each church is a
 workspace addressed at `/w/{workspaceSlug}`. Access requires an active
-workspace membership. Owners and Admins can manage invitations. Members see only
+workspace membership. Owners and Admins
+invite by email in Settings: the app makes a link, which they send themselves. It works for 7 days and only for
+someone signed in with that email. Members see only
 what their per-module, per-action grants allow; the Member default for new
 modules is no access. Accounts are for the church's tech team; congregants do
 not log in and will see only the public site.

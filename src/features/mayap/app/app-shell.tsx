@@ -14,7 +14,7 @@ import { badge, btnSecondary, icon } from "@/features/mayap/ui/styles";
 // The Mayap app frame. From 640px: a collapsible left sidebar. Below 640px: a bottom tab bar with
 // the three most used tabs plus More, in thumb reach for one-handed use.
 
-const NAV = [
+const ALL_TABS = [
   { href: "people", label: "People", Icon: UserRound },
   { href: "teams", label: "Teams", Icon: UsersRound },
   { href: "events", label: "Events", Icon: CalendarDays },
@@ -23,8 +23,9 @@ const NAV = [
 ] as const;
 const PHONE_TABS = 3;
 
-export default function AppShell({ workspaceSlug, workspaceName, account, children }: { workspaceSlug: string; workspaceName: string; account: AccountInfo; children: React.ReactNode }) {
+export default function AppShell({ workspaceSlug, workspaceName, account, hidden, children }: { workspaceSlug: string; workspaceName: string; account: AccountInfo; hidden: string[]; children: React.ReactNode }) {
   const pathname = usePathname();
+  const NAV = ALL_TABS.filter((item) => !hidden.includes(item.href));
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const base = `/w/${encodeURIComponent(workspaceSlug)}`;
@@ -86,7 +87,7 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
 
       <nav
         aria-label="Main navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-my-line bg-my-card pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-my-line bg-my-card pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {NAV.slice(0, PHONE_TABS).map(({ href, label, Icon }) => (
           <Link

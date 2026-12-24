@@ -1,95 +1,34 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import prisma from "@/lib/prisma";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getErrorMessage } from "@/lib/errors";
+import { createInvite, listInvites } from "@/features/mayap/members/invite-queries";
+import { parseInvite } from "@/features/mayap/members/invite-rules";
+import { reportRouteFailure } from "@/lib/observability";
+import { requireSameOrigin } from "@/lib/platform-admin";
 import { requireExplicitWorkspaceRole, WorkspaceAuthorizationError } from "@/lib/security-context";
 
-const InvitationSchema = z.object({
-  email: z.string().trim().email().transform((value) => value.toLowerCase()),
-  role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"),
-});
-
-function errorResponse(error: unknown, fallback: string) {
-  if (error instanceof WorkspaceAuthorizationError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
-  }
-
-  return NextResponse.json({ error: getErrorMessage(error, fallback) }, { status: 500 });
+function errorResponse(error: unknown, request: Request, method: string, fallback: string) {
+  const status = error instanceof WorkspaceAuthorizationError ? error.status : 500;
+  if (status === 500) reportRouteFailure(error, { route: "/api/workspaces/[workspaceSlug]/members/invitations", method, status, request });
+  return NextResponse.json({ error: status === 500 ? fallback : (error as Error).message }, { status });
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const context = await requireExplicitWorkspaceRole("ADMIN");
-    const invitations = await prisma.workspaceInvitation.findMany({
-      where: { workspaceId: context.workspaceId },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        status: true,
-        expiresAt: true,
-        acceptedAt: true,
-        createdAt: true,
-      },
-    });
-
-    return NextResponse.json(invitations);
+    return NextResponse.json(await listInvites(await requireExplicitWorkspaceRole("ADMIN")));
   } catch (error: unknown) {
-    return errorResponse(error, "Failed to load invitations.");
+    return errorResponse(error, request, "GET", "Failed to load invites.");
   }
 }
 
+// Saves the invite only. Nothing is emailed: the Owner or Admin sends the link.
 export async function POST(request: Request) {
   try {
+    requireSameOrigin(request);
     const context = await requireExplicitWorkspaceRole("ADMIN");
-    const parsed = InvitationSchema.safeParse(await request.json());
-
-    if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.format() }, { status: 400 });
-    }
-
-    const existingUser = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-    if (existingUser) {
-      const membership = await prisma.workspaceMembership.findUnique({
-        where: { workspaceId_userId: { workspaceId: context.workspaceId, userId: existingUser.id } },
-      });
-      if (membership) {
-        return NextResponse.json({ error: "This email already belongs to the workspace." }, { status: 409 });
-      }
-    }
-
-    const existingInvitation = await prisma.workspaceInvitation.findFirst({
-      where: { workspaceId: context.workspaceId, email: parsed.data.email, status: "PENDING" },
-    });
-    if (existingInvitation) {
-      return NextResponse.json({ error: "A pending invitation already exists for this email." }, { status: 409 });
-    }
-
-    const invitation = await prisma.workspaceInvitation.create({
-      data: {
-        workspaceId: context.workspaceId,
-        email: parsed.data.email,
-        role: parsed.data.role,
-        invitedByUserId: context.userId,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      },
-    });
-
-    const origin = new URL(request.url).origin;
-    const admin = createAdminClient();
-    const { error } = await admin.auth.admin.inviteUserByEmail(parsed.data.email, {
-      redirectTo: `${origin}/auth/callback?invitationId=${invitation.id}&workspace=${encodeURIComponent(context.workspaceSlug)}`,
-    });
-
-    if (error) {
-      await prisma.workspaceInvitation.delete({ where: { id: invitation.id } });
-      throw error;
-    }
-
-    return NextResponse.json({ id: invitation.id, status: invitation.status }, { status: 201 });
+    const parsed = parseInvite(await request.json().catch(() => null));
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+    const result = await createInvite(context, parsed.data);
+    return result.ok ? NextResponse.json({ id: result.id }, { status: 201 }) : NextResponse.json({ error: result.error }, { status: result.status });
   } catch (error: unknown) {
-    return errorResponse(error, "Failed to send invitation.");
+    return errorResponse(error, request, "POST", "Failed to create the invite.");
   }
 }

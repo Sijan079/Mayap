@@ -1,16 +1,17 @@
 "use client";
 
-import { ChevronRight, Loader2, Plus, Send } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, Loader2, Plus, Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dialog, HeaderButton, Problem, SubmitButton } from "@/features/mayap/ui/parts";
 import TopBar from "@/features/mayap/ui/top-bar";
 import { jsonBody, request } from "@/features/mayap/ui/request";
-import { badge, card, chipRole, field, label, page, people, title } from "@/features/mayap/ui/styles";
+import { badge, btnSecondary, card, chipRole, icon, field, label, page, people, title } from "@/features/mayap/ui/styles";
 import { HeaderAccountMenu } from "@/features/mayap/app/account-menu";
 import RememberAccount from "@/features/mayap/auth/remember-account";
 import { signOutToLogin } from "@/features/mayap/auth/sign-out";
 
+type Invite = { id: string; role: "OWNER" | "ADMIN" | "MEMBER"; workspace: string };
 type Workspace = { slug: string; name: string; role: "OWNER" | "ADMIN" | "MEMBER"; people: number };
 
 const roleLabel = { OWNER: "Owner", ADMIN: "Admin", MEMBER: "Member" } as const;
@@ -19,17 +20,38 @@ export default function WorkspacesClient({
   email,
   name,
   workspaces,
+  invites,
+  deadInvite,
   openRequest,
   isPlatformAdmin,
 }: {
   email: string;
   name: string | null;
   workspaces: Workspace[];
+  invites: Invite[];
+  // An opened invite link that is not for this account, or no longer works. Which one is not said.
+  deadInvite: string | null;
   openRequest: boolean;
   isPlatformAdmin: boolean;
 }) {
   const [requestOpen, setRequestOpen] = useState(openRequest);
   const [opening, setOpening] = useState<string | null>(null);
+  const [joining, setJoining] = useState<string | null>(null);
+  const [problem, setProblem] = useState("");
+
+  async function join(invite: Invite) {
+    if (joining) return;
+    setJoining(invite.id);
+    setProblem("");
+    try {
+      const response = await request(`join ${invite.workspace}`, `/api/invitations/${encodeURIComponent(invite.id)}/accept`, { method: "POST" });
+      const { slug } = (await response.json()) as { slug: string };
+      window.location.assign(`/w/${encodeURIComponent(slug)}`);
+    } catch (failure) {
+      setProblem((failure as Error).message);
+      setJoining(null);
+    }
+  }
 
   // Coming back with the Back button restores this page as it was: clear the "Opening" state.
   useEffect(() => {
@@ -51,14 +73,33 @@ export default function WorkspacesClient({
           <HeaderButton primary label="Request a workspace" Icon={Plus} onClick={() => setRequestOpen(true)} />
         </div>
 
-        {workspaces.length === 0 ? (
+        {deadInvite ? (
+          <div className="flex flex-col items-start gap-3">
+            <Problem text={`This invite is not for ${email}, or it no longer works. Sign in with the invited email, or ask for a new one.`} />
+            <button type="button" onClick={() => void signOutToLogin(`/workspaces?invite=${encodeURIComponent(deadInvite)}`)} className={btnSecondary}><ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />Use another account</button>
+          </div>
+        ) : null}
+        <Problem text={problem} />
+
+        {invites.map((invite) => (
+          <div key={invite.id} className={`${card} flex min-h-[76px] items-center gap-4 px-4 py-3`}>
+            <span className={`${badge} h-12 w-12 text-xl`}>{invite.workspace.trim()[0]?.toUpperCase() ?? "?"}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate font-semibold">{invite.workspace}</span>
+              <span className="flex items-center gap-2 text-sm text-my-ink-muted"><span className={chipRole[invite.role]}>{roleLabel[invite.role]}</span>Invited</span>
+            </span>
+            <SubmitButton label="Join" Icon={Check} busy={joining === invite.id} disabled={joining !== null} onClick={() => void join(invite)} />
+          </div>
+        ))}
+
+        {workspaces.length === 0 && invites.length === 0 ? (
           <p className={`${card} m-0 px-4 py-6 text-my-ink-muted`}>No workspaces.</p>
         ) : (
           <div className="flex flex-col gap-3">
             {workspaces.map((workspace) => (
               <Link
                 key={workspace.slug}
-                href={`/w/${encodeURIComponent(workspace.slug)}/people`}
+                href={`/w/${encodeURIComponent(workspace.slug)}`}
                 aria-busy={opening === workspace.slug}
                 onClick={(event) => {
                   // Entering a workspace takes a moment: show it, and ignore a second press.

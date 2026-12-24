@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { invitesFor, joinedThrough } from "@/features/mayap/members/invite-queries";
 import prisma from "@/lib/prisma";
 import { requireAuthenticatedUser } from "@/lib/security-context";
 import WorkspacesClient from "@/features/mayap/workspaces/workspaces-client";
@@ -5,12 +7,16 @@ import WorkspacesClient from "@/features/mayap/workspaces/workspaces-client";
 export const dynamic = "force-dynamic";
 
 type WorkspacesPageProps = {
-  searchParams: Promise<{ request?: string }>;
+  searchParams: Promise<{ request?: string; invite?: string | string[] }>;
 };
 
 export default async function WorkspacesPage({ searchParams }: WorkspacesPageProps) {
   const user = await requireAuthenticatedUser();
-  const { request } = await searchParams;
+  const { request, invite } = await searchParams;
+  const invites = await invitesFor(user);
+  const wantsInvite = typeof invite === "string" && !invites.some((item) => item.id === invite);
+  const joined = wantsInvite ? await joinedThrough(user, invite) : null;
+  if (joined) redirect(`/w/${encodeURIComponent(joined)}`);
   const memberships = await prisma.workspaceMembership.findMany({
     where: { userId: user.id, status: "ACTIVE", workspace: { deactivatedAt: null } },
     orderBy: { workspace: { name: "asc" } },
@@ -35,5 +41,5 @@ export default async function WorkspacesPage({ searchParams }: WorkspacesPagePro
 
   const wantsRequest = request === "1";
 
-  return <WorkspacesClient email={user.email} name={user.displayName} workspaces={workspaces} openRequest={wantsRequest} isPlatformAdmin={user.isPlatformAdmin} />;
+  return <WorkspacesClient email={user.email} name={user.displayName} workspaces={workspaces} invites={invites} deadInvite={wantsInvite ? invite : null} openRequest={wantsRequest} isPlatformAdmin={user.isPlatformAdmin} />;
 }

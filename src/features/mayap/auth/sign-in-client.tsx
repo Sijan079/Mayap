@@ -15,10 +15,6 @@ type View = "continue" | "other" | "sent" | "expired";
 const RESEND_SECONDS = 60;
 const EXPIRED_ERRORS = new Set(["auth_callback_failed", "missing_auth_code"]);
 
-const errorText: Record<string, string> = {
-  invalid_invitation: "This invitation is not for this email, or it has expired.",
-};
-
 export default function SignInClient({ next, error }: { next?: string; error?: string }) {
   const nextPath = safeNextPath(next);
   const [account, setAccount] = useState<LastAccount | null>(null);
@@ -26,7 +22,7 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(error ? errorText[error] ?? "" : "");
+  const [message, setMessage] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
 
   // The remembered account lives in this browser only, so it is read after the page loads.
@@ -69,7 +65,7 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
       provider: "google",
       options: {
         redirectTo: getAuthRedirectUrl(window.location.origin, nextPath),
-        queryParams: loginHint ? { login_hint: loginHint } : undefined,
+        queryParams: loginHint ? { login_hint: loginHint } : { prompt: "select_account" },
       },
     });
     if (oauthError) {
