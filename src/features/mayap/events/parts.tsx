@@ -1,3 +1,5 @@
+import { jsonBody, request } from "@/features/mayap/ui/request";
+
 const TONES: Record<string, string> = {
   "Sunday School": "bg-my-brand-tint text-my-brand",
   Fellowship: "bg-my-warning-wash text-my-warning",
@@ -7,13 +9,12 @@ export const typeTone = (name: string) => TONES[name] ?? "bg-my-sand text-my-ink
 export const eventsUrl = (workspaceSlug: string) => `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/events`;
 
 // Returns "" when it worked, else what to tell the person.
-export async function send(url: string, method: "POST" | "PATCH", body?: object): Promise<string> {
+export async function send(what: string, url: string, method: "POST" | "PATCH", body: object = {}): Promise<string> {
   try {
-    const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
-    if (response.ok) return "";
-    return ((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? "Something went wrong.";
-  } catch {
-    return "No connection.";
+    await request(what, url, jsonBody(method, body));
+    return "";
+  } catch (failure) {
+    return (failure as Error).message;
   }
 }
 

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Problem, SubmitButton } from "@/features/mayap/ui/parts";
 import { btnSecondary, field as control, icon, label } from "@/features/mayap/ui/styles";
 import { FIELD_TYPES, FIELD_TYPE_LABELS, type FieldType } from "./person-fields";
+import { jsonBody, request } from "@/features/mayap/ui/request";
 import type { PersonFieldRecord } from "./people-types";
 
 export const fieldsUrl = (workspaceSlug: string) => `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/fields`;
@@ -22,16 +23,11 @@ export default function FieldEditor({ workspaceSlug, existing, onCancel, onSaved
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(existing ? `${fieldsUrl(workspaceSlug)}/${encodeURIComponent(existing.id)}` : fieldsUrl(workspaceSlug), {
-        method: existing ? "PATCH" : "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(existing ? { name, adminOnly } : { name, type, adminOnly }),
-      });
-      const body = (await response.json().catch(() => null)) as (PersonFieldRecord & { error?: string }) | null;
-      if (!response.ok || !body) throw new Error(body?.error ?? "Could not save the field.");
-      onSaved(body);
+      const url = existing ? `${fieldsUrl(workspaceSlug)}/${encodeURIComponent(existing.id)}` : fieldsUrl(workspaceSlug);
+      const response = await request("save the field", url, existing ? jsonBody("PATCH", { name, adminOnly }) : jsonBody("POST", { name, type, adminOnly }));
+      onSaved((await response.json()) as PersonFieldRecord);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not save the field.");
+      setError((failure as Error).message);
       setSaving(false);
     }
   }

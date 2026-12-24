@@ -6,6 +6,8 @@ import FieldEditor, { fieldsUrl } from "@/features/mayap/people/field-editor";
 import { FIELD_TYPE_LABELS } from "@/features/mayap/people/person-fields";
 import type { PersonFieldRecord } from "@/features/mayap/people/people-types";
 import { Dialog, HeaderButton, Problem, RestoreButton, RowMenu, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { request } from "@/features/mayap/ui/request";
+import { showSaved } from "@/features/mayap/ui/saved";
 import { card, heading } from "@/features/mayap/ui/styles";
 
 // The workspace's own person fields. Shown to Owners and Admins only; the routes check that again.
@@ -15,7 +17,7 @@ export default function SettingsFields({ workspaceSlug }: { workspaceSlug: strin
   const [archived, setArchived] = useState(false);
   const [editing, setEditing] = useState<PersonFieldRecord | "new" | null>(null);
   const [archiving, setArchiving] = useState<PersonFieldRecord | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState("");
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -33,12 +35,18 @@ export default function SettingsFields({ workspaceSlug }: { workspaceSlug: strin
 
   async function move(target: PersonFieldRecord, step: "archive" | "restore") {
     setArchiving(null);
-    setFailed(false);
-    const response = await fetch(`${fieldsUrl(workspaceSlug)}/${encodeURIComponent(target.id)}/${step}`, { method: "POST" }).catch(() => null);
-    if (!response?.ok) setFailed(true);
+    setProblem("");
+    try {
+      await request(`${step} the field`, `${fieldsUrl(workspaceSlug)}/${encodeURIComponent(target.id)}/${step}`, { method: "POST" });
+      showSaved(step === "archive" ? "Archived" : "Restored");
+    } catch (failure) {
+      setProblem((failure as Error).message);
+    }
     setReload((value) => value + 1);
   }
   const done = () => {
+    showSaved();
+    setProblem("");
     setEditing(null);
     setReload((value) => value + 1);
   };
@@ -54,7 +62,7 @@ export default function SettingsFields({ workspaceSlug }: { workspaceSlug: strin
       <Tabs label="Fields" items={[{ id: "active", name: "Active" }, { id: "archived", name: "Archived" }]} value={archived ? "archived" : "active"} onChange={(id) => { setArchived(id === "archived"); setEditing(null); setFields([]); }} />
 
       {editing === "new" ? <FieldEditor workspaceSlug={workspaceSlug} onCancel={() => setEditing(null)} onSaved={done} /> : null}
-      <Problem text={failed ? "Could not save the change. Try again." : ""} />
+      <Problem text={problem} />
 
       <ul className="m-0 flex list-none flex-col divide-y divide-my-line p-0">
         {fields.map((item) => (

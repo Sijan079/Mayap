@@ -89,7 +89,7 @@ function AddFile({ notice, onClose, onAdd }: { notice: string; onClose: () => vo
     onAdd({ url: link, name: name.trim().replace(/\s+/g, " ") || driveName(link) });
   };
   return (
-    <Dialog heading="Add Google Drive file" onClose={onClose} onSubmit={add} submit={<SubmitButton label="Add" Icon={Plus} disabled={!url.trim()} />}>
+    <Dialog heading="Add Google Drive file" dirty={Boolean(url || name)} onClose={onClose} onSubmit={add} submit={<SubmitButton label="Add" Icon={Plus} disabled={!url.trim()} />}>
       <Problem text={problem} />
       <label className={label}>Link<input type="text" inputMode="url" required maxLength={2000} value={url} onChange={(event) => { setUrl(event.target.value); setProblem(""); }} className={field} /></label>
       <label className={label}>Name<input type="text" maxLength={120} value={name} placeholder={isDriveLink(url.trim()) ? driveName(url.trim()) : ""} onChange={(event) => setName(event.target.value)} className={field} /></label>

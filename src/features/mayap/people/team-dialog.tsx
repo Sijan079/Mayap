@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { jsonBody, request } from "@/features/mayap/ui/request";
 import { btnGhost, field, icon, label } from "@/features/mayap/ui/styles";
 import type { TeamRecord } from "./people-types";
 
@@ -36,21 +37,16 @@ export default function TeamDialog({ workspaceSlug, team, onClose, onSaved }: { 
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(team ? `${base}/${encodeURIComponent(team.id)}` : base, {
-        method: team ? "PATCH" : "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, ...(leader !== undefined && { leaderId: leader?.id ?? null }) }),
-      });
-      if (!response.ok) throw new Error(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? "Could not save the team.");
+      await request("save the team", team ? `${base}/${encodeURIComponent(team.id)}` : base, jsonBody(team ? "PATCH" : "POST", { name, ...(leader !== undefined && { leaderId: leader?.id ?? null }) }));
       onSaved();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not save the team.");
+      setError((failure as Error).message);
       setSaving(false);
     }
   }
 
   return (
-    <Dialog heading={team ? "Edit team" : "Add team"} busy={saving} onClose={onClose} onSubmit={() => void save()} submit={<SubmitButton label="Save" busy={saving} disabled={!name.trim()} />}>
+    <Dialog heading={team ? "Edit team" : "Add team"} busy={saving} dirty={name !== (team?.name ?? "") || leader !== undefined} onClose={onClose} onSubmit={() => void save()} submit={<SubmitButton label="Save" busy={saving} disabled={!name.trim()} />}>
       <label className={label}>Name<input type="text" required maxLength={60} value={name} onChange={(event) => setName(event.target.value)} className={field} /></label>
       <div className="flex flex-col gap-2">
         <label className={label}>Leader

@@ -42,6 +42,7 @@ import { runPlatformAdminTests } from "./features/mayap/admin/admin-view.test.ts
 import { runWorkspaceRequestTests } from "./features/mayap/workspaces/request-validation.test.ts";
 import { runMayapPeopleTests } from "./features/mayap/people/people-view.test.ts";
 import { runMayapConsistencyTests } from "./features/mayap/ui/consistency.test.ts";
+import { runMayapRequestTests } from "./features/mayap/ui/request.test.ts";
 import { runPeopleUiTests } from "./features/people/people-ui.test.ts";
 import { runMinistryTests } from "./features/ministries/ministry-validation.test.ts";
 import { runCronAuthTests } from "./lib/cron-auth.test.ts";
@@ -99,6 +100,7 @@ runPersonSerializationTests();
 runPeopleRoutesTests();
 runMayapPeopleTests();
 runMayapConsistencyTests();
+await runMayapRequestTests();
 runWorkspaceRequestTests();
 runPlatformAdminTests();
 runRequestDecisionTests();

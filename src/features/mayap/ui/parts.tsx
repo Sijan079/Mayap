@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, CircleAlert, EllipsisVertical, Loader2, Plus, RotateCcw, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, EllipsisVertical, Loader2, LogOut, Plus, RotateCcw, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { btnDanger, btnGhost, btnPrimary, btnSecondary, heading as headingStyle, icon, menuItem } from "./styles";
 
 // The pieces every Mayap screen shares, so the same job looks and works the same everywhere.
@@ -37,17 +37,57 @@ type DialogProps = {
   start?: React.ReactNode;
   close?: string | null;
   busy?: boolean;
+  // True while the form holds something that is not saved: every way out then asks first.
+  dirty?: boolean;
   wide?: boolean;
   children?: React.ReactNode;
 };
 
+// The browser's own warning, for closing the tab or reloading with something unsaved.
+export function useUnsavedWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    globalThis.addEventListener("beforeunload", warn);
+    return () => globalThis.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+}
+
+// For a form that is a page, not a dialog: a tap on any link to another page of the app asks first.
+export function useUnsavedLinks(dirty: boolean, ask: (href: string) => void) {
+  const latest = useRef(ask);
+  useEffect(() => { latest.current = ask; });
+  useEffect(() => {
+    if (!dirty) return;
+    const hold = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (!link || link.target === "_blank" || link.origin !== location.origin || link.pathname === location.pathname) return;
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      // The link stays put, but its own tap still runs, so the phone's More menu closes.
+      event.preventDefault();
+      latest.current(link.pathname + link.search);
+    };
+    globalThis.addEventListener("click", hold, true);
+    return () => globalThis.removeEventListener("click", hold, true);
+  }, [dirty]);
+}
+
+export function LeaveQuestion({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  return (
+    <Dialog heading="Leave without saving?" close="Stay" onClose={onStay} onSubmit={onLeave} submit={<SubmitButton danger label="Leave" Icon={LogOut} />}>
+      <p className="m-0">Your changes will be lost.</p>
+    </Dialog>
+  );
+}
+
 // The browser's own dialog keeps the keyboard inside, closes on Escape and gives the focus back.
-export function Dialog({ heading, onClose, onSubmit, submit, start, close = "Cancel", busy = false, wide = false, children }: DialogProps) {
+export function Dialog({ heading, onClose, onSubmit, submit, start, close = "Cancel", busy = false, dirty = false, wide = false, children }: DialogProps) {
+  const [asking, setAsking] = useState(false);
   const root = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const id = useId();
 
-  useEffect(() => {
+  const open = () => {
     const dialog = root.current;
     if (!dialog) return;
     dialog.showModal();
@@ -55,20 +95,39 @@ export function Dialog({ heading, onClose, onSubmit, submit, start, close = "Can
     const wideScreen = globalThis.matchMedia("(min-width: 640px)").matches;
     const first = wideScreen ? dialog.querySelector<HTMLElement>('input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea') : null;
     (first ?? cancel.current)?.focus();
-    return () => dialog.close();
+  };
+  // It must close before it leaves the page, or the browser cannot give the focus back to where it was.
+  useLayoutEffect(() => {
+    const dialog = root.current;
+    open();
+    return () => dialog?.close();
   }, []);
+  useUnsavedWarning(dirty);
+  const leave = () => {
+    if (busy) return;
+    if (dirty) setAsking(true);
+    else onClose();
+  };
 
   return (
+    <>
     <dialog
       ref={root}
       aria-labelledby={id}
       onCancel={(event) => {
-        if (event.target !== root.current) return;
+        // When the browser will close it anyway, onClose below takes over.
+        if (event.target !== root.current || !event.cancelable) return;
         event.preventDefault();
-        if (!busy) onClose();
+        leave();
       }}
-      // Pressing Escape twice closes the browser's dialog whatever the page says.
-      onClose={() => { if (root.current && !root.current.open) onClose(); }}
+      // Escape pressed again without typing closes the browser's dialogs whatever the page says, sometimes the question and
+      // the form in one press. So it opens again, and then either leaves the usual way or, if the question was up, stays.
+      onClose={(event) => {
+        if (event.target !== root.current || root.current.open) return;
+        open();
+        if (asking) setAsking(false);
+        else leave();
+      }}
       className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none items-end justify-center overflow-hidden border-0 bg-my-scrim p-0 text-my-ink open:flex sm:items-center sm:p-6"
     >
       <form
@@ -79,17 +138,19 @@ export function Dialog({ heading, onClose, onSubmit, submit, start, close = "Can
           <span className="mx-auto h-1.5 w-10 shrink-0 rounded-full bg-my-line sm:hidden" aria-hidden="true" />
           <div className="flex items-start justify-between gap-3">
             <h2 id={id} className={`${headingStyle} min-w-0 break-words`}>{heading}</h2>
-            <button type="button" disabled={busy} onClick={onClose} aria-label="Close" title="Close" className={`${btnGhost} -my-2 -mr-2.5 min-h-11 w-11 shrink-0 !bg-transparent !px-0 !text-my-ink-mid hover:!bg-my-sand`}><X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></button>
+            <button type="button" disabled={busy} onClick={leave} aria-label="Close" title="Close" className={`${btnGhost} -my-2 -mr-2.5 min-h-11 w-11 shrink-0 !bg-transparent !px-0 !text-my-ink-mid hover:!bg-my-sand`}><X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></button>
           </div>
         </div>
         {children}
         <div className="flex flex-wrap items-center justify-end gap-3">
           {start ? <span className="mr-auto">{start}</span> : null}
-          {close === null ? null : <button ref={cancel} type="button" disabled={busy} onClick={onClose} className={btnSecondary}><X className={icon} strokeWidth={1.75} aria-hidden="true" />{close}</button>}
+          {close === null ? null : <button ref={cancel} type="button" disabled={busy} onClick={leave} className={btnSecondary}><X className={icon} strokeWidth={1.75} aria-hidden="true" />{close}</button>}
           {submit}
         </div>
       </form>
     </dialog>
+    {asking ? <LeaveQuestion onStay={() => setAsking(false)} onLeave={onClose} /> : null}
+    </>
   );
 }
 

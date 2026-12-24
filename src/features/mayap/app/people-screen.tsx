@@ -3,6 +3,8 @@
 import { Archive, Download, Pencil, Plus, Search, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BackLink, Dialog, FloatingAdd, HeaderButton, Pager, Problem, RestoreButton, RowMenu, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { request } from "@/features/mayap/ui/request";
+import { showSaved } from "@/features/mayap/ui/saved";
 import { avatar, card, count, field, heading, initials, page as pageStyle, tableHead, title } from "@/features/mayap/ui/styles";
 import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamRecord } from "@/features/mayap/people/people-types";
 import { pageWindow } from "@/features/mayap/people/people-view";
@@ -28,11 +30,10 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   const [archiving, setArchiving] = useState<PersonListItem | null>(null);
   const [reload, setReload] = useState(0);
   const [everyone, setEveryone] = useState(initial.total);
-  const [actionFailed, setActionFailed] = useState(false);
+  const [problem, setProblem] = useState("");
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [notice, setNotice] = useState("");
   const firstRun = useRef(true);
   const archivedView = teamId === ARCHIVED_TAB;
   const canCreate = result.canCreate === true;
@@ -69,17 +70,19 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   const base = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/people`;
   async function archive(id: string, archived: boolean) {
     setArchiving(null);
-    setActionFailed(false);
+    setProblem("");
     try {
-      const response = await fetch(`${base}/${encodeURIComponent(id)}/${archived ? "archive" : "restore"}`, { method: "POST" });
-      if (!response.ok) throw new Error("save failed");
+      await request(`${archived ? "archive" : "restore"} this person`, `${base}/${encodeURIComponent(id)}/${archived ? "archive" : "restore"}`, { method: "POST" });
+      showSaved(archived ? "Archived" : "Restored");
       setOpen(null);
       setReload((value) => value + 1);
-    } catch {
-      setActionFailed(true);
+    } catch (failure) {
+      setProblem((failure as Error).message);
     }
   }
   const saved = () => {
+    showSaved();
+    setProblem("");
     setDialog(null);
     setOpen(null);
     setReload((value) => value + 1);
@@ -98,7 +101,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   if (open) {
     return (
       <>
-        <PersonDetail workspaceSlug={workspaceSlug} person={open} canEdit={canEdit} onBack={() => setOpen(null)} onEdit={() => setDialog({ id: open.id })} onArchive={() => setArchiving(open)} problem={actionFailed ? "Could not save the change. Try again." : ""} reload={reload} />
+        <PersonDetail workspaceSlug={workspaceSlug} person={open} canEdit={canEdit} onBack={() => setOpen(null)} onEdit={() => setDialog({ id: open.id })} onArchive={() => setArchiving(open)} problem={problem} reload={reload} />
         {dialogEl}
       </>
     );
@@ -109,7 +112,6 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
   const pageIds = people.map((person) => person.id);
   const pageTicked = pageIds.length > 0 && pageIds.every((id) => picked.has(id));
   const tick = (ids: string[], on: boolean) => {
-    setNotice("");
     setPicked((current) => {
       const next = new Set(current);
       for (const id of ids) if (on) next.add(id); else next.delete(id);
@@ -156,9 +158,8 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
 
       <Tabs label="Teams" items={tabs} value={teamId} onChange={(id) => { setTeamId(id); setPage(1); }} />
 
-      {notice ? <p role="status" className="m-0 font-semibold text-my-brand">{notice}</p> : null}
       <Problem text={failed ? "Could not load people. Check your connection." : ""} />
-      <Problem text={actionFailed ? "Could not save the change. Try again." : ""} />
+      <Problem text={problem} />
 
       {/* Phone: a list entry per person. */}
       <ul className={`${card} m-0 list-none divide-y divide-my-line overflow-hidden p-0 sm:hidden`}>
@@ -247,7 +248,7 @@ export default function PeopleScreen({ workspaceSlug, initial, teams }: Props) {
           total={result.total}
           onSelectAll={() => void tickAll()}
           onClear={() => setPicked(new Set())}
-          onAdded={(message) => { setPicked(new Set()); setNotice(message); setReload((value) => value + 1); }}
+          onAdded={() => { setPicked(new Set()); setReload((value) => value + 1); }}
         />
       ) : null}
       {importing ? <ImportDialog workspaceSlug={workspaceSlug} onClose={() => setImporting(false)} onImported={() => { setTeamId(""); setQuery(""); setPage(1); setReload((value) => value + 1); }} /> : null}

@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { jsonBody, request } from "@/features/mayap/ui/request";
 import { btnGhost, field, icon, label as labelStyle } from "@/features/mayap/ui/styles";
 import FieldEditor, { fieldsUrl } from "./field-editor";
 import type { PersonDetailRecord, PersonFieldRecord, TeamRecord } from "./people-types";
@@ -23,12 +24,15 @@ type Form = {
 };
 
 const EMPTY: Form = { firstName: "", lastName: "", status: "REGULAR", phone: "", email: "", notes: "", birthdate: "", gender: "", baptismStatus: "UNKNOWN", baptismDate: "", ministryIds: [], custom: {} };
+// The same words for the same answers, whatever order they were given in; an empty extra field counts as not filled.
+const fingerprint = (form: Form) => JSON.stringify({ ...form, ministryIds: [...form.ministryIds].sort(), custom: Object.entries(form.custom).filter(([, value]) => value).sort() });
 const STATUSES: [string, string][] = [["VISITOR", "Visitor"], ["REGULAR", "Regular"], ["MEMBER", "Member"], ["INACTIVE", "Inactive"]];
 const BAPTISM: [string, string][] = [["UNKNOWN", "Not sure"], ["BAPTIZED", "Baptized"], ["NOT_BAPTIZED", "Not baptized"]];
 
 // Add a person, or edit one when personId is given. The server checks the grant and the workspace again on save.
 export default function PersonDialog({ workspaceSlug, teams, personId, onClose, onSaved }: { workspaceSlug: string; teams: TeamRecord[]; personId?: string; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState<Form>(EMPTY);
+  const [start, setStart] = useState<Form>(EMPTY);
   const [loaded, setLoaded] = useState(!personId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -39,17 +43,14 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(fieldsUrl(workspaceSlug), { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("load failed");
-        return response.json() as Promise<{ fields: PersonFieldRecord[]; canManage: boolean }>;
-      })
+    request("load the extra fields", fieldsUrl(workspaceSlug), { signal: controller.signal })
+      .then((response) => response.json() as Promise<{ fields: PersonFieldRecord[]; canManage: boolean }>)
       .then((body) => {
         setFields(body.fields);
         setCanAddFields(body.canManage);
       })
       .catch((failure: Error) => {
-        if (failure.name !== "AbortError") setError("Could not load the extra fields.");
+        if (failure.name !== "AbortError") setError(failure.message);
       });
     return () => controller.abort();
   }, [workspaceSlug]);
@@ -57,13 +58,10 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
   useEffect(() => {
     if (!personId) return;
     const controller = new AbortController();
-    fetch(`${base}/${encodeURIComponent(personId)}`, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("load failed");
-        return response.json() as Promise<PersonDetailRecord>;
-      })
+    request("load this person", `${base}/${encodeURIComponent(personId)}`, { signal: controller.signal })
+      .then((response) => response.json() as Promise<PersonDetailRecord>)
       .then((person) => {
-        setForm({
+        const current: Form = {
           firstName: person.firstName,
           lastName: person.lastName,
           status: person.statusCode,
@@ -76,11 +74,13 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
           baptismDate: person.baptismDate,
           ministryIds: person.teamIds,
           custom: Object.fromEntries(person.fields.map((entry) => [entry.id, entry.value])),
-        });
+        };
+        setForm(current);
+        setStart(current);
         setLoaded(true);
       })
       .catch((failure: Error) => {
-        if (failure.name !== "AbortError") setError("Could not load this person.");
+        if (failure.name !== "AbortError") setError(failure.message);
       });
     return () => controller.abort();
   }, [base, personId]);
@@ -95,25 +95,18 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(personId ? `${base}/${encodeURIComponent(personId)}` : base, {
-        method: personId ? "PATCH" : "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...form, baptismDate: form.baptismStatus === "BAPTIZED" ? form.baptismDate : "" }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Could not save.");
-      }
+      const body = { ...form, baptismDate: form.baptismStatus === "BAPTIZED" ? form.baptismDate : "" };
+      await request("save this person", personId ? `${base}/${encodeURIComponent(personId)}` : base, jsonBody(personId ? "PATCH" : "POST", body));
       onSaved();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not save.");
+      setError((failure as Error).message);
       setSaving(false);
     }
   }
 
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <Dialog wide heading={personId ? "Edit person" : "Add person"} busy={saving} onClose={onClose} onSubmit={() => void save()} submit={<SubmitButton label="Save" busy={saving} disabled={!loaded} />}>
+    <Dialog wide heading={personId ? "Edit person" : "Add person"} busy={saving} dirty={addingField || fingerprint(form) !== fingerprint(start)} onClose={onClose} onSubmit={() => void save()} submit={<SubmitButton label="Save" busy={saving} disabled={!loaded} />}>
       {loaded ? (
         <div className="flex flex-col gap-6">
           <div className="grid gap-4 sm:grid-cols-2">

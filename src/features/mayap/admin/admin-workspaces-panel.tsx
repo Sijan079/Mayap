@@ -4,12 +4,14 @@ import { Power, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RowsSkeleton } from "@/features/mayap/ui/page-skeleton";
 import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { jsonBody, request } from "@/features/mayap/ui/request";
+import { showSaved } from "@/features/mayap/ui/saved";
 import { btnSecondary, btnTonal, card, field, icon, label, tableHead } from "@/features/mayap/ui/styles";
 import type { AdminWorkspaceRow } from "./workspace-types";
 
 export default function AdminWorkspacesPanel() {
   const [rows, setRows] = useState<AdminWorkspaceRow[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<AdminWorkspaceRow | null>(null);
   const latest = useRef(0);
@@ -17,15 +19,14 @@ export default function AdminWorkspacesPanel() {
   const load = useCallback(async () => {
     const ticket = ++latest.current;
     try {
-      const response = await fetch("/api/admin/workspaces");
-      if (!response.ok) throw new Error("load failed");
+      const response = await request("load the workspaces", "/api/admin/workspaces");
       const body = (await response.json()) as { items: AdminWorkspaceRow[] };
       if (ticket === latest.current) {
         setRows(body.items);
-        setFailed(false);
+        setProblem("");
       }
-    } catch {
-      if (ticket === latest.current) setFailed(true);
+    } catch (failure) {
+      if (ticket === latest.current) setProblem((failure as Error).message);
     }
   }, []);
 
@@ -36,12 +37,13 @@ export default function AdminWorkspacesPanel() {
 
   async function toggle(row: AdminWorkspaceRow) {
     setBusy(row.id);
+    setProblem("");
     try {
-      const response = await fetch(`/api/admin/workspaces/${encodeURIComponent(row.id)}/${row.active ? "deactivate" : "activate"}`, { method: "POST" });
-      if (!response.ok) throw new Error("save failed");
+      await request(`turn ${row.active ? "off" : "on"} ${row.name}`, `/api/admin/workspaces/${encodeURIComponent(row.id)}/${row.active ? "deactivate" : "activate"}`, { method: "POST" });
+      showSaved(row.active ? "Turned off" : "Turned on");
       await load();
-    } catch {
-      setFailed(true);
+    } catch (failure) {
+      setProblem((failure as Error).message);
     } finally {
       setBusy(null);
     }
@@ -53,8 +55,8 @@ export default function AdminWorkspacesPanel() {
 
   return (
     <>
-      <Problem text={failed ? "Something went wrong. Try again." : ""} />
-      {rows === null ? (failed ? null : <RowsSkeleton label="Loading workspaces" />) : (
+      <Problem text={problem} />
+      {rows === null ? (problem ? null : <RowsSkeleton label="Loading workspaces" />) : (
       <div className={`${card} overflow-hidden`}>
             <ul className="m-0 list-none divide-y divide-my-line p-0 md:hidden">
               {rows.map((row) => (
@@ -122,18 +124,11 @@ function DeleteDialog({ row, onClose, onDeleted }: { row: AdminWorkspaceRow; onC
     setSending(true);
     setError("");
     try {
-      const response = await fetch(`/api/admin/workspaces/${encodeURIComponent(row.id)}`, {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ confirmName: typed }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Could not delete the workspace.");
-      }
+      await request("delete the workspace", `/api/admin/workspaces/${encodeURIComponent(row.id)}`, jsonBody("DELETE", { confirmName: typed }));
+      showSaved("Deleted");
       onDeleted();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not delete the workspace.");
+      setError((failure as Error).message);
       setSending(false);
     }
   }

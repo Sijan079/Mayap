@@ -2,8 +2,9 @@
 
 import { CheckCheck, Eye, EyeOff, Paperclip, Pencil, Plus, Search, Tags, Trash2, UserRoundCog } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, FloatingAdd, HeaderButton, Pager, Problem, RowMenu, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { SavedMessage, showSaved } from "@/features/mayap/ui/saved";
 import { avatar, btnGhost, btnSecondary, card, chip, field, icon, initials, label, page, tableHead, title } from "@/features/mayap/ui/styles";
 import { addDays } from "./event-rules";
 import type { EventRecord, EventsData, EventTypeRecord } from "./event-types";
@@ -24,8 +25,9 @@ export default function EventsScreen({ workspaceSlug, initial }: { workspaceSlug
 
   const { today, canManage, events: dates, types } = data;
   const reload = async () => {
-    const response = await fetch(eventsUrl(workspaceSlug), { cache: "no-store" });
-    if (response.ok) setData((await response.json()) as EventsData);
+    // The save already worked, so a lost connection here only means the list is a little old.
+    const response = await fetch(eventsUrl(workspaceSlug), { cache: "no-store" }).catch(() => null);
+    if (response?.ok) setData((await response.json()) as EventsData);
   };
 
   // The browser's Back button can bring the page up with old counts, so ask again on arrival.
@@ -148,16 +150,16 @@ export default function EventsScreen({ workspaceSlug, initial }: { workspaceSlug
           data={data}
           event={editing}
           onClose={() => { setAdding(false); setEditing(null); }}
-          onSaved={async () => { await reload(); if (adding) setAt(1); setAdding(false); setEditing(null); }}
+          onSaved={() => { if (adding) setAt(1); setAdding(false); setEditing(null); void reload(); }}
         />
       ) : null}
-      {acting ? <RowDialog url={`${eventsUrl(workspaceSlug)}/${acting.item.id}`} data={data} {...acting} onClose={() => setActing(null)} onSaved={async () => { await reload(); setActing(null); }} /> : null}
+      {acting ? <RowDialog url={`${eventsUrl(workspaceSlug)}/${acting.item.id}`} data={data} {...acting} onClose={() => setActing(null)} onSaved={() => { setActing(null); void reload(); }} /> : null}
       {managing ? <TypesDialog url={`${eventsUrl(workspaceSlug)}/types`} types={types} onClose={() => setManaging(false)} onChanged={reload} /> : null}
     </main>
   );
 }
 
-function EventForm({ url, data, event, onClose, onSaved }: { url: string; data: EventsData; event: EventRecord | null; onClose: () => void; onSaved: () => Promise<void> }) {
+function EventForm({ url, data, event, onClose, onSaved }: { url: string; data: EventsData; event: EventRecord | null; onClose: () => void; onSaved: () => void }) {
   const types = data.types.filter((item) => item.active || item.id === event?.typeId);
   const [typeId, setTypeId] = useState(event?.typeId ?? types[0]?.id ?? "");
   const [date, setDate] = useState(event?.date ?? addDays(data.today, (7 - new Date(`${data.today}T00:00:00Z`).getUTCDay()) % 7));
@@ -166,22 +168,27 @@ function EventForm({ url, data, event, onClose, onSaved }: { url: string; data: 
   const [checkerUserId, setChecker] = useState(event?.checkerUserId ?? data.checkers[0]?.userId ?? "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const now = JSON.stringify([typeId, date, weekly, scope, checkerUserId]);
+  const [start] = useState(now);
 
   const run = async (request: () => Promise<string>) => {
     if (busy) return;
     setBusy(true);
+    setProblem("");
     const error = await request();
-    if (error) setProblem(error);
-    else await onSaved();
     setBusy(false);
+    if (error) return setProblem(error);
+    showSaved();
+    onSaved();
   };
 
   return (
     <Dialog
       heading={event ? "Edit event" : "Add event"}
       onClose={onClose}
-      onSubmit={() => run(() => (event ? send(`${url}/${event.id}`, "PATCH", { typeId, date, checkerUserId, scope }) : send(url, "POST", { typeId, date, checkerUserId, weekly })))}
+      onSubmit={() => run(() => (event ? send("save the event", `${url}/${event.id}`, "PATCH", { typeId, date, checkerUserId, scope }) : send("add the event", url, "POST", { typeId, date, checkerUserId, weekly })))}
       busy={busy}
+      dirty={now !== start}
       submit={<SubmitButton label="Save" busy={busy} disabled={!typeId || !checkerUserId} />}
     >
       <Problem text={problem} />
@@ -201,7 +208,7 @@ function EventForm({ url, data, event, onClose, onSaved }: { url: string; data: 
 
 type RowAction = "reassign" | "delete" | "done";
 
-function RowDialog({ url, data, item, action, onClose, onSaved }: { url: string; data: EventsData; item: EventRecord; action: RowAction; onClose: () => void; onSaved: () => Promise<void> }) {
+function RowDialog({ url, data, item, action, onClose, onSaved }: { url: string; data: EventsData; item: EventRecord; action: RowAction; onClose: () => void; onSaved: () => void }) {
   const [scope, setScope] = useState<"this" | "later">("this");
   const [checkerUserId, setChecker] = useState(item.checkerUserId);
   const [busy, setBusy] = useState(false);
@@ -211,10 +218,12 @@ function RowDialog({ url, data, item, action, onClose, onSaved }: { url: string;
   const save = async () => {
     if (busy) return;
     setBusy(true);
-    const error = await (finish ? send(`${url}/done`, "POST") : remove ? send(`${url}/cancel`, "POST", { scope }) : send(url, "PATCH", { checkerUserId, scope }));
-    if (error) setProblem(error);
-    else await onSaved();
+    setProblem("");
+    const error = await (finish ? send("mark the event as done", `${url}/done`, "POST") : remove ? send("delete the event", `${url}/cancel`, "POST", { scope }) : send("reassign the event", url, "PATCH", { checkerUserId, scope }));
     setBusy(false);
+    if (error) return setProblem(error);
+    showSaved(finish ? "Marked as done" : remove ? "Deleted" : "Saved");
+    onSaved();
   };
   return (
     <Dialog
@@ -237,25 +246,45 @@ function TypesDialog({ url, types, onClose, onChanged }: { url: string; types: E
   const [name, setName] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState("");
+  // A name that could not be saved, so leaving asks first.
+  const [unsaved, setUnsaved] = useState(false);
+  const renaming = useRef(new Map<string, Promise<boolean>>());
   const run = async (request: Promise<string>, after?: () => void) => {
     const error = await request;
     setProblem(error);
-    if (error) return;
+    if (error) return false;
+    showSaved();
     after?.();
     await onChanged();
+    return true;
   };
-  const rename = (item: EventTypeRecord) => {
+  const rename = (item: EventTypeRecord): Promise<boolean> => {
     const next = names[item.id]?.trim();
-    if (next && next !== item.name) void run(send(`${url}/${item.id}`, "PATCH", { name: next }));
+    const going = renaming.current.get(item.id);
+    if (going) return going;
+    if (!next || next === item.name) return Promise.resolve(true);
+    const saving = run(send("rename the type", `${url}/${item.id}`, "PATCH", { name: next })).then((saved) => {
+      renaming.current.delete(item.id);
+      setUnsaved(!saved);
+      return saved;
+    });
+    renaming.current.set(item.id, saving);
+    return saving;
+  };
+  // Names save when you leave the box, and closing leaves the box too.
+  const close = async () => {
+    if (unsaved || (await Promise.all(types.map(rename))).every(Boolean)) onClose();
   };
   return (
-    <Dialog heading="Event types" close="Close" onClose={onClose} onSubmit={() => { if (name.trim()) void run(send(url, "POST", { name }), () => setName("")); }}>
+    <Dialog heading="Event types" close="Close" dirty={unsaved || Boolean(name.trim())} onClose={() => void close()} onSubmit={() => { if (name.trim()) void run(send("add the type", url, "POST", { name }), () => setName("")); }}>
+      {/* The page behind a dialog is out of reach, so this one shows the message itself. */}
+      <SavedMessage />
       <Problem text={problem} />
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {types.map((item) => (
           <li key={item.id} className="flex items-center gap-2">
-            <input aria-label={`Name of ${item.name}`} maxLength={40} value={names[item.id] ?? item.name} onChange={(change) => setNames({ ...names, [item.id]: change.target.value })} onBlur={() => rename(item)} className={`${field} min-w-0 flex-1 ${item.active ? "" : "!text-my-ink-muted"}`} />
-            <button type="button" onClick={() => run(send(`${url}/${item.id}`, "PATCH", { active: !item.active }))} aria-label={`${item.active ? "Hide" : "Show"} ${item.name}`} title={item.active ? "Hide" : "Show"} className={`${btnGhost} w-11 shrink-0 !px-0`}>{item.active ? <Eye className={icon} strokeWidth={1.75} aria-hidden="true" /> : <EyeOff className={icon} strokeWidth={1.75} aria-hidden="true" />}</button>
+            <input aria-label={`Name of ${item.name}`} maxLength={40} value={names[item.id] ?? item.name} onChange={(change) => setNames({ ...names, [item.id]: change.target.value })} onBlur={() => void rename(item)} className={`${field} min-w-0 flex-1 ${item.active ? "" : "!text-my-ink-muted"}`} />
+            <button type="button" onClick={() => void run(send(`${item.active ? "hide" : "show"} the type`, `${url}/${item.id}`, "PATCH", { active: !item.active }))} aria-label={`${item.active ? "Hide" : "Show"} ${item.name}`} title={item.active ? "Hide" : "Show"} className={`${btnGhost} w-11 shrink-0 !px-0`}>{item.active ? <Eye className={icon} strokeWidth={1.75} aria-hidden="true" /> : <EyeOff className={icon} strokeWidth={1.75} aria-hidden="true" />}</button>
           </li>
         ))}
       </ul>

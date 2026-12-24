@@ -8,10 +8,11 @@ import { MayapLogo, MayapMark } from "@/features/mayap/ui/logo";
 import RememberAccount from "@/features/mayap/auth/remember-account";
 import { signOutToLogin } from "@/features/mayap/auth/sign-out";
 import AccountMenu, { AccountAvatar, type AccountInfo } from "./account-menu";
+import { SavedMessage } from "@/features/mayap/ui/saved";
 import { badge, btnSecondary, icon } from "@/features/mayap/ui/styles";
 
 // The Mayap app frame. From 640px: a collapsible left sidebar. Below 640px: a bottom tab bar with
-// the two most used tabs plus More, in thumb reach for one-handed use.
+// the three most used tabs plus More, in thumb reach for one-handed use.
 
 const NAV = [
   { href: "people", label: "People", Icon: UserRound },
@@ -20,6 +21,7 @@ const NAV = [
   { href: "attendance", label: "Attendance", Icon: ClipboardCheck },
   { href: "settings", label: "Settings", Icon: Settings },
 ] as const;
+const PHONE_TABS = 3;
 
 export default function AppShell({ workspaceSlug, workspaceName, account, children }: { workspaceSlug: string; workspaceName: string; account: AccountInfo; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -27,11 +29,12 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
   const [moreOpen, setMoreOpen] = useState(false);
   const base = `/w/${encodeURIComponent(workspaceSlug)}`;
   const isCurrent = (href: string) => pathname === `${base}/${href}` || pathname.startsWith(`${base}/${href}/`);
-  const moreCurrent = NAV.slice(2).some((item) => isCurrent(item.href));
+  const moreCurrent = NAV.slice(PHONE_TABS).some((item) => isCurrent(item.href));
 
   return (
     <div className="mayap min-h-dvh sm:flex">
       <RememberAccount />
+      <SavedMessage />
       <aside
         className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-2 border-r border-my-line bg-my-ground p-3 sm:flex ${collapsed ? "w-[76px]" : "w-[248px]"}`}
         aria-label="Main navigation"
@@ -83,9 +86,9 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
 
       <nav
         aria-label="Main navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-my-line bg-my-card pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-my-line bg-my-card pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
-        {NAV.slice(0, 2).map(({ href, label, Icon }) => (
+        {NAV.slice(0, PHONE_TABS).map(({ href, label, Icon }) => (
           <Link
             key={href}
             href={`${base}/${href}`}
@@ -128,7 +131,7 @@ export default function AppShell({ workspaceSlug, workspaceName, account, childr
               </span>
             </div>
             <span className="my-1 h-px bg-my-line" aria-hidden="true" />
-            {NAV.slice(2).map(({ href, label, Icon }) => (
+            {NAV.slice(PHONE_TABS).map(({ href, label, Icon }) => (
               <Link key={href} href={`${base}/${href}`} onClick={() => setMoreOpen(false)} aria-current={isCurrent(href) ? "page" : undefined} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink no-underline hover:bg-my-sand">
                 <Icon className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> {label}
               </Link>

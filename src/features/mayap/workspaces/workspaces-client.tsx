@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dialog, HeaderButton, Problem, SubmitButton } from "@/features/mayap/ui/parts";
 import TopBar from "@/features/mayap/ui/top-bar";
+import { jsonBody, request } from "@/features/mayap/ui/request";
 import { badge, card, chipRole, field, label, page, people, title } from "@/features/mayap/ui/styles";
 import { HeaderAccountMenu } from "@/features/mayap/app/account-menu";
 import RememberAccount from "@/features/mayap/auth/remember-account";
@@ -106,18 +107,10 @@ function RequestWorkspaceDialog({ onClose }: { onClose: () => void }) {
     setState("sending");
     setError("");
     try {
-      const response = await fetch("/api/workspace-requests", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ workspaceName, churchName, purpose }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Could not send the request.");
-      }
+      await request("send the request", "/api/workspace-requests", jsonBody("POST", { workspaceName, churchName, purpose }));
       setState("sent");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not send the request.");
+      setError((failure as Error).message);
       setState("idle");
     }
   }
@@ -127,7 +120,7 @@ function RequestWorkspaceDialog({ onClose }: { onClose: () => void }) {
       <p role="status" className="m-0">An admin will approve it.</p>
     </Dialog>
   ) : (
-    <Dialog heading="Request a workspace" busy={state === "sending"} onClose={onClose} onSubmit={() => void send()} submit={<SubmitButton label="Send request" Icon={Send} busy={state === "sending"} />}>
+    <Dialog heading="Request a workspace" busy={state === "sending"} dirty={Boolean(workspaceName || churchName || purpose)} onClose={onClose} onSubmit={() => void send()} submit={<SubmitButton label="Send request" Icon={Send} busy={state === "sending"} />}>
       <label className={label}>Workspace name<input type="text" required minLength={2} maxLength={80} value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} className={field} placeholder="Youth Fellowship" /></label>
       <label className={label}>Church<input type="text" required minLength={2} maxLength={120} value={churchName} onChange={(event) => setChurchName(event.target.value)} className={field} placeholder="Church name" /></label>
       <label className={label}>

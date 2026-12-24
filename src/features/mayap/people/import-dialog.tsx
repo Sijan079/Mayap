@@ -3,6 +3,7 @@
 import { ArrowRight, Check, ChevronLeft, Download, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { jsonBody, request } from "@/features/mayap/ui/request";
 import { btnGhost, field as control, icon, label as labelStyle, people } from "@/features/mayap/ui/styles";
 import { fieldsUrl } from "./field-editor";
 import { toCsv } from "./person-export";
@@ -63,7 +64,7 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
       setAddAnyway([]);
       setStep(1);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not read that file.");
+      setError(failure instanceof Error ? failure.message : "Could not read that file. Save it as XLSX or CSV and try again.");
     }
   }
 
@@ -72,13 +73,9 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/people/import`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ headers: sheet.headers, rows: sheet.rows, columns, dayFirst, addAnyway: anyway, dryRun }),
-      });
-      const body = (await response.json().catch(() => null)) as (Preview & { error?: string }) | null;
-      if (!response.ok || !body) throw new Error(body?.error ?? "Could not import.");
+      const url = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/people/import`;
+      const response = await request(dryRun ? "check the file" : "import", url, jsonBody("POST", { headers: sheet.headers, rows: sheet.rows, columns, dayFirst, addAnyway: anyway, dryRun }));
+      const body = (await response.json()) as Preview;
       setPreview(body);
       setEdited(false);
       if (dryRun) setStep(2);
@@ -91,7 +88,7 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
         onImported();
       }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not import.");
+      setError((failure as Error).message);
     } finally {
       setBusy(false);
     }
@@ -120,7 +117,7 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
     : null;
 
   return (
-    <Dialog wide heading="Import people" busy={busy} onClose={onClose} close={step === 3 ? null : "Cancel"} start={start} submit={submit}>
+    <Dialog wide heading="Import people" busy={busy} dirty={step === 1 || step === 2} onClose={onClose} close={step === 3 ? null : "Cancel"} start={start} submit={submit}>
         <ol className="-mt-4 m-0 flex list-none gap-4 p-0 text-sm">
           {STEPS.map((label, index) => (
             <li key={label} aria-current={index === step ? "step" : undefined} className={index === step ? "font-bold text-my-brand" : "text-my-ink-muted"}>{index + 1} {label}</li>

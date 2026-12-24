@@ -19,6 +19,7 @@ const RULES: { rule: string; pattern: RegExp; allow?: string[] }[] = [
   { rule: "use title from ui/parts", pattern: /text-\[(28|30)px\]/ },
   { rule: "use Tabs from ui/parts", pattern: /rounded-full px-4 font-semibold \$\{[^}]*\? "bg-my-brand-tint text-my-brand" : "text-my-ink-mid/ },
   { rule: "text is 12, 14, 16, 22 or 28px", pattern: /text-\[(13|15|17|18|19)px\]/ },
+  { rule: "say what to do next in errors (use request from ui/request)", pattern: /"Something went wrong|"(Could not|No connection)[^".]*\.?"/ },
 ];
 
 export function runMayapConsistencyTests() {
@@ -28,6 +29,15 @@ export function runMayapConsistencyTests() {
     return RULES.filter(({ pattern, allow }) => pattern.test(source) && !allow?.includes(file)).map(({ rule }) => `${file}: ${rule}`);
   });
   assert.deepEqual(found, [], "every screen uses the shared pieces");
+
+  // A form that can hold unsaved typing tells its Dialog, which then asks before closing.
+  const forms = screens.flatMap((file) => [...readFileSync(file, "utf8").replaceAll("\r", "").matchAll(/<Dialog\b[\s\S]*?\n?\s*<\/Dialog>/g)].map(([dialog]) => ({ file, dialog })));
+  const typed = forms.filter(({ dialog }) => /<input(?![^>]*type="(checkbox|radio)")|<textarea/.test(dialog) && !/Type the workspace name/.test(dialog));
+  assert.ok(typed.length >= 7, "the forms were found");
+  assert.deepEqual(typed.filter(({ dialog }) => !/\bdirty=/.test(dialog)).map(({ file }) => file), [], "forms ask before losing what was typed");
+
+  // Events is weekly work, so phones show it in the bottom bar.
+  assert.match(readFileSync(`${ROOT}/app/app-shell.tsx`, "utf8"), /const PHONE_TABS = 3;/);
 
   // The older global rule resets the font of every control, which cancels Tailwind's font classes.
   const css = readFileSync("src/app/globals.css", "utf8").replaceAll("\r", "");

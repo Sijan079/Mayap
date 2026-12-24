@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { HeaderAccountMenu, type AccountInfo } from "@/features/mayap/app/account-menu";
 import { RowsSkeleton } from "@/features/mayap/ui/page-skeleton";
 import { Problem, Tabs } from "@/features/mayap/ui/parts";
+import { request } from "@/features/mayap/ui/request";
+import { SavedMessage, showSaved } from "@/features/mayap/ui/saved";
 import { btnSecondary, btnTonal, card, icon, page, tableHead, title } from "@/features/mayap/ui/styles";
 import TopBar from "@/features/mayap/ui/top-bar";
 import AdminWorkspacesPanel from "./admin-workspaces-panel";
@@ -15,7 +17,7 @@ type RequestTabId = (typeof REQUEST_TABS)[number]["id"];
 
 export default function AdminRequestsScreen({ initial, account }: { initial: AdminRequestsResult; account: AccountInfo }) {
   const [result, setResult] = useState(initial);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState("");
   const latest = useRef(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState<RequestTabId | null>(null);
@@ -23,13 +25,15 @@ export default function AdminRequestsScreen({ initial, account }: { initial: Adm
 
   async function decide(id: string, action: "approve" | "reject") {
     setBusy(id);
+    setProblem("");
     try {
-      const response = await fetch(`/api/admin/workspace-requests/${encodeURIComponent(id)}/${action}`, { method: "POST" });
-      // 409 means someone already decided it: the refreshed list shows where it went.
-      if (!response.ok && response.status !== 409) throw new Error("save failed");
+      await request(`${action} the request`, `/api/admin/workspace-requests/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+      showSaved(action === "approve" ? "Approved" : "Rejected");
       await choose("pending");
-    } catch {
-      setFailed(true);
+    } catch (failure) {
+      // Someone else may have decided it already: the refreshed list shows where it went.
+      await choose("pending");
+      setProblem((failure as Error).message);
     } finally {
       setBusy(null);
     }
@@ -39,15 +43,14 @@ export default function AdminRequestsScreen({ initial, account }: { initial: Adm
     const ticket = ++latest.current;
     setLoading(tabId);
     try {
-      const response = await fetch(`/api/admin/workspace-requests?status=${encodeURIComponent(tabId)}`);
-      if (!response.ok) throw new Error("load failed");
+      const response = await request("load the requests", `/api/admin/workspace-requests?status=${encodeURIComponent(tabId)}`);
       const next = (await response.json()) as AdminRequestsResult;
       if (ticket === latest.current) {
         setResult(next);
-        setFailed(false);
+        setProblem("");
       }
-    } catch {
-      if (ticket === latest.current) setFailed(true);
+    } catch (failure) {
+      if (ticket === latest.current) setProblem((failure as Error).message);
     } finally {
       if (ticket === latest.current) setLoading(null);
     }
@@ -57,6 +60,7 @@ export default function AdminRequestsScreen({ initial, account }: { initial: Adm
 
   return (
     <div className="mayap min-h-dvh">
+      <SavedMessage />
       <TopBar admin><HeaderAccountMenu account={account} isPlatformAdmin showWorkspaces /></TopBar>
 
       <main className={page}>
@@ -64,7 +68,7 @@ export default function AdminRequestsScreen({ initial, account }: { initial: Adm
         <Tabs label="Admin section" items={[{ id: "requests", name: "Requests" }, { id: "workspaces", name: "Workspaces" }]} value={view} onChange={setView} />
         {view === "workspaces" ? <AdminWorkspacesPanel /> : (
         <>
-        <Problem text={failed ? "Something went wrong. Try again." : ""} />
+        <Problem text={problem} />
         <Tabs label="Request status" items={REQUEST_TABS.map((tab) => ({ id: tab.id, name: tab.label, count: count(tab.id) }))} value={loading ?? REQUEST_TABS.find((tab) => tab.status === result.status)?.id ?? REQUEST_TABS[0].id} onChange={(id) => void choose(id)} />
         {loading ? <RowsSkeleton label="Loading requests" /> : (
         <div className={`${card} overflow-hidden`}>

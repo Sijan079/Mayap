@@ -6,6 +6,8 @@ import { useState } from "react";
 import TeamDialog from "@/features/mayap/people/team-dialog";
 import type { TeamRecord, TeamsResult } from "@/features/mayap/people/people-types";
 import { Dialog, FloatingAdd, HeaderButton, Problem, RestoreButton, RowMenu, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { request } from "@/features/mayap/ui/request";
+import { showSaved } from "@/features/mayap/ui/saved";
 import { avatar, badge, card, count, initials, page, people, tableHead, title } from "@/features/mayap/ui/styles";
 
 type Props = { workspaceSlug: string; initial: TeamsResult; canEdit: boolean };
@@ -17,18 +19,20 @@ export default function TeamsScreen({ workspaceSlug, initial, canEdit }: Props) 
   const [view, setView] = useState<"active" | "archived">("active");
   const [editing, setEditing] = useState<TeamRecord | "new" | null>(null);
   const [archiving, setArchiving] = useState<TeamRecord | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState("");
   const base = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/teams`;
   const teams = view === "active" ? result.teams : (archived ?? []);
 
   async function load(next: "active" | "archived") {
     setView(next);
-    setFailed(false);
-    const response = await fetch(next === "archived" ? `${base}?archived=1` : base).catch(() => null);
-    if (!response?.ok) return setFailed(true);
-    const body = (await response.json()) as TeamsResult;
-    if (next === "archived") setArchived(body.teams);
-    else setResult(body);
+    setProblem("");
+    try {
+      const body = (await (await request("load the teams", next === "archived" ? `${base}?archived=1` : base)).json()) as TeamsResult;
+      if (next === "archived") setArchived(body.teams);
+      else setResult(body);
+    } catch (failure) {
+      setProblem((failure as Error).message);
+    }
   }
   // Other screens list teams too, so they are told to read them again.
   async function changed() {
@@ -38,9 +42,15 @@ export default function TeamsScreen({ workspaceSlug, initial, canEdit }: Props) 
   }
   async function move(team: TeamRecord, step: "archive" | "restore") {
     setArchiving(null);
-    const response = await fetch(`${base}/${encodeURIComponent(team.id)}/${step}`, { method: "POST" }).catch(() => null);
+    let failure = "";
+    try {
+      await request(`${step} the team`, `${base}/${encodeURIComponent(team.id)}/${step}`, { method: "POST" });
+      showSaved(step === "archive" ? "Archived" : "Restored");
+    } catch (error) {
+      failure = (error as Error).message;
+    }
     await changed();
-    if (!response?.ok) setFailed(true);
+    if (failure) setProblem(failure);
   }
 
   const actions = (team: TeamRecord) =>
@@ -57,7 +67,7 @@ export default function TeamsScreen({ workspaceSlug, initial, canEdit }: Props) 
       </div>
 
       {canEdit ? <Tabs label="Teams" items={[{ id: "active", name: "Active" }, { id: "archived", name: "Archived" }]} value={view} onChange={(next) => void load(next)} /> : null}
-      <Problem text={failed ? "Something went wrong. Try again." : ""} />
+      <Problem text={problem} />
 
       <ul className={`${card} m-0 list-none divide-y divide-my-line overflow-hidden p-0 @min-[640px]:hidden`}>
         {teams.map((team) => (
@@ -112,7 +122,7 @@ export default function TeamsScreen({ workspaceSlug, initial, canEdit }: Props) 
         </table>
       </div>
 
-      {editing ? <TeamDialog workspaceSlug={workspaceSlug} team={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => void changed()} /> : null}
+      {editing ? <TeamDialog workspaceSlug={workspaceSlug} team={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { showSaved(); void changed(); }} /> : null}
       {archiving ? (
         <Dialog heading={`Archive ${archiving.name}?`} onClose={() => setArchiving(null)} onSubmit={() => void move(archiving, "archive")} submit={<SubmitButton label="Archive" Icon={Archive} />}>
           <p className="m-0 text-my-ink-mid">People stay. Restoring brings them back to this team.</p>

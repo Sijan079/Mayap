@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, CheckCheck, LogOut, Plus, Search, UserPlus, X } from "lucide-react";
+import { Check, CheckCheck, Plus, Search, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BackLink, Dialog, HeaderButton, Problem, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { BackLink, Dialog, HeaderButton, LeaveQuestion, Problem, SubmitButton, Tabs, useUnsavedLinks, useUnsavedWarning } from "@/features/mayap/ui/parts";
+import { showSaved } from "@/features/mayap/ui/saved";
 import { avatar, btnPrimary, btnSecondary, card, chip, field, icon, initials, label, page, tableHead, title } from "@/features/mayap/ui/styles";
 import DetailsPanel from "./details-panel";
 import type { EventDetails, SheetData, SheetPerson } from "./event-types";
@@ -37,7 +38,8 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
   const [draft, setDraft] = useState<EventDetails | null>(null);
   const [saving, setSaving] = useState(false);
   const [detailsProblem, setDetailsProblem] = useState("");
-  const [leaving, setLeaving] = useState(false);
+  // Where a tapped link was going while Details had something unsaved.
+  const [leaving, setLeaving] = useState("");
   // Saves for one person run one after another, so their last tap is the one kept; different people save side by side.
   const queues = useRef(new Map<string, Promise<void>>());
   const everyone = useRef(Promise.resolve());
@@ -77,7 +79,7 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
     return () => { live = false; };
   }, [url]);
   const save = async (ids: string[], value: Mark, body: object) => {
-    const error = await send(`${url}/marks`, "POST", body);
+    const error = await send("save the mark", `${url}/marks`, "POST", body);
     for (const id of ids) {
       if (error) {
         failed.current.add(id);
@@ -87,7 +89,7 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
         kept.current.set(id, value);
       }
     }
-    if (error) setProblem(`Not saved. ${error} Tap again.`);
+    if (error) setProblem(error);
     else if (failed.current.size === 0) setProblem("");
   };
   const set = (ids: ReadonlySet<string>, value: Mark) => setSheet((now) => ({ ...now, people: now.people.map((person) => (ids.has(person.id) ? { ...person, present: value } : person)) }));
@@ -107,27 +109,24 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
     everyone.current = before.then(() => save(ids, true, { all: true, personIds: ids }));
     queues.current.clear();
   };
-  useEffect(() => {
-    if (!draft) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    globalThis.addEventListener("beforeunload", warn);
-    return () => globalThis.removeEventListener("beforeunload", warn);
-  }, [draft]);
+  useUnsavedWarning(draft !== null);
+  useUnsavedLinks(draft !== null, setLeaving);
   const saveDetails = async () => {
     if (!draft || saving) return;
     setSaving(true);
-    const error = await send(`${url}/details`, "PATCH", draft);
-    setDetailsProblem(error && `Not saved. ${error}`);
+    const error = await send("save the details", `${url}/details`, "PATCH", draft);
+    setDetailsProblem(error);
     if (!error) {
+      showSaved();
       setSheet((now) => ({ ...now, ...draft, title: draft.title.trim().replace(/\s+/g, " "), details: draft.details.trim() }));
       setDraft(null);
     }
     setSaving(false);
   };
-  const leave = async (discard = false) => {
-    if (draft && !discard) return setLeaving(true);
+  const leave = async (to = "") => {
+    if (draft && !to) return setLeaving(back);
     await settled();
-    router.push(back);
+    router.push(to || back);
     router.refresh();
   };
   const finish = async () => {
@@ -137,10 +136,11 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
       setProblem("Some marks were not saved. Tap them again, then press Done.");
       return;
     }
-    const error = await send(`${url}/done`, "POST");
+    const error = await send("mark the event as done", `${url}/done`, "POST");
     setFinishing(false);
-    if (error) setProblem(error);
-    else await leave();
+    if (error) return setProblem(error);
+    showSaved("Marked as done");
+    await leave();
   };
   const done = () => (finished ? void leave() : unmarked > 0 ? setFinishing(true) : void finish());
 
@@ -247,11 +247,9 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
       </div>
       </>}
       {leaving ? (
-        <Dialog heading="Leave without saving?" close="Stay" onClose={() => setLeaving(false)} onSubmit={() => void leave(true)} submit={<SubmitButton danger label="Leave" Icon={LogOut} />}>
-          <p className="m-0">Your changes in Details will be lost.</p>
-        </Dialog>
+        <LeaveQuestion onStay={() => setLeaving("")} onLeave={() => void leave(leaving)} />
       ) : null}
-      {visitor ? <AddVisitor url={url} teams={sheet.teams} onClose={() => setVisitor(false)} onAdded={async () => { await reload(); setVisitor(false); }} /> : null}
+      {visitor ? <AddVisitor url={url} teams={sheet.teams} onClose={() => setVisitor(false)} onAdded={() => { setVisitor(false); void reload(); }} /> : null}
       {finishing ? (
         <Dialog heading="Mark as done?" onClose={() => setFinishing(false)} onSubmit={() => void finish()} submit={<SubmitButton label="Done" />}>
           <p className="m-0">{unmarked} unmarked will be counted absent.</p>
@@ -261,7 +259,7 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
   );
 }
 
-function AddVisitor({ url, teams, onClose, onAdded }: { url: string; teams: SheetData["teams"]; onClose: () => void; onAdded: () => Promise<void> }) {
+function AddVisitor({ url, teams, onClose, onAdded }: { url: string; teams: SheetData["teams"]; onClose: () => void; onAdded: () => void }) {
   const [firstName, setFirst] = useState("");
   const [lastName, setLast] = useState("");
   const [teamId, setTeam] = useState("");
@@ -270,13 +268,15 @@ function AddVisitor({ url, teams, onClose, onAdded }: { url: string; teams: Shee
   const add = async () => {
     if (busy || !firstName.trim()) return;
     setBusy(true);
-    const error = await send(`${url}/visitors`, "POST", { firstName, lastName, teamId: teamId || null });
-    if (error) setProblem(error);
-    else await onAdded();
+    setProblem("");
+    const error = await send("add the visitor", `${url}/visitors`, "POST", { firstName, lastName, teamId: teamId || null });
     setBusy(false);
+    if (error) return setProblem(error);
+    showSaved("Visitor added");
+    onAdded();
   };
   return (
-    <Dialog heading="Add visitor" busy={busy} onClose={onClose} onSubmit={() => void add()} submit={<SubmitButton label="Add" Icon={Plus} busy={busy} disabled={!firstName.trim()} />}>
+    <Dialog heading="Add visitor" busy={busy} dirty={Boolean(firstName || lastName || teamId)} onClose={onClose} onSubmit={() => void add()} submit={<SubmitButton label="Add" Icon={Plus} busy={busy} disabled={!firstName.trim()} />}>
       <Problem text={problem} />
       <label className={label}>First name<input type="text" required maxLength={80} value={firstName} onChange={(event) => setFirst(event.target.value)} className={field} /></label>
       <label className={label}>Last name<input type="text" maxLength={80} value={lastName} onChange={(event) => setLast(event.target.value)} className={field} /></label>

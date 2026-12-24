@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
+import { jsonBody, request } from "@/features/mayap/ui/request";
 import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
 import { people } from "@/features/mayap/ui/styles";
 import type { ExportColumn, ExportFormat } from "./person-export";
@@ -15,14 +16,11 @@ export default function ExportDialog({ workspaceSlug, query, count, onClose }: {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(url, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("load failed");
-        return response.json() as Promise<{ columns: ExportColumn[] }>;
-      })
+    request("load the columns", url, { signal: controller.signal })
+      .then((response) => response.json() as Promise<{ columns: ExportColumn[] }>)
       .then((body) => setColumns(body.columns))
       .catch((failure: Error) => {
-        if (failure.name !== "AbortError") setError("Could not load the columns.");
+        if (failure.name !== "AbortError") setError(failure.message);
       });
     return () => controller.abort();
   }, [url]);
@@ -35,8 +33,7 @@ export default function ExportDialog({ workspaceSlug, query, count, onClose }: {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(`${url}?${query}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ columns: chosen, format }) });
-      if (!response.ok) throw new Error(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? "Could not export.");
+      const response = await request("export", `${url}?${query}`, jsonBody("POST", { columns: chosen, format }));
       const link = document.createElement("a");
       link.href = URL.createObjectURL(await response.blob());
       link.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `people.${format}`;
@@ -44,7 +41,7 @@ export default function ExportDialog({ workspaceSlug, query, count, onClose }: {
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       onClose();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not export.");
+      setError((failure as Error).message);
       setSaving(false);
     }
   }
