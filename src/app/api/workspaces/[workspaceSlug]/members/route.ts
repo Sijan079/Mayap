@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { reportRouteFailure } from "@/lib/observability";
+import { visibleMembers } from "@/features/mayap/members/member-view";
 import { requireExplicitWorkspaceRole, WorkspaceAuthorizationError } from "@/lib/security-context";
 
 export async function GET(request: Request) {
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
         user: { select: { id: true, email: true, displayName: true } },
       },
     });
-    return NextResponse.json({ members, viewerRole: context.role });
+    return NextResponse.json({ members: visibleMembers(members, context), viewerRole: context.role });
   } catch (error: unknown) {
     const status = error instanceof WorkspaceAuthorizationError ? error.status : 500;
     reportRouteFailure(error, { route: "/api/workspaces/[workspaceSlug]/members", method: "GET", status, request });

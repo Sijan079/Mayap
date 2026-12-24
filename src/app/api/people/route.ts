@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
+import { memberName } from "@/features/mayap/members/member-view";
 import prisma from "@/lib/prisma";
 import { reportRouteFailure } from "@/lib/observability";
 import { WorkspaceAuthorizationError } from "@/lib/security-context";
@@ -20,7 +21,7 @@ async function userNameMap(userIds: Array<string | null>) {
   const ids = Array.from(new Set(userIds.filter((id): id is string => Boolean(id))));
   if (ids.length === 0) return new Map<string, string>();
   const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, displayName: true, email: true } });
-  return new Map(users.map((user) => [user.id, user.displayName || user.email]));
+  return new Map(users.map((user) => [user.id, memberName(user)]));
 }
 
 export async function GET(request: Request) {

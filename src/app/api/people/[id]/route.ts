@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { memberName } from "@/features/mayap/members/member-view";
 import prisma from "@/lib/prisma";
 import { reportRouteFailure } from "@/lib/observability";
 import { WorkspaceAuthorizationError } from "@/lib/security-context";
@@ -61,7 +62,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       where: { id: { in: [updated.createdByUserId, updated.updatedByUserId].filter((value): value is string => Boolean(value)) } },
       select: { id: true, displayName: true, email: true },
     });
-    return NextResponse.json(serializePerson(updated, new Map(users.map((user) => [user.id, user.displayName || user.email]))));
+    return NextResponse.json(serializePerson(updated, new Map(users.map((user) => [user.id, memberName(user)]))));
   } catch (error: unknown) {
     return errorResponse(error, request, "PATCH", "Failed to save the person.");
   }
