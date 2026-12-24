@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { memberName } from "@/features/mayap/members/member-view";
 import prisma from "@/lib/prisma";
 import type { WorkspaceContext } from "@/lib/workspace-auth";
 import { addDays, daysBetween, DEFAULT_EVENT_TYPES, eventFiles, isManager, mayTakeAttendance, nameKey, todayIn, UPCOMING_DAYS, WEEKLY_DATES, weeklyDates } from "./event-rules";
@@ -32,7 +33,7 @@ async function listCheckers(context: WorkspaceContext): Promise<CheckerChoice[]>
     where: { workspaceId: context.workspaceId, status: "ACTIVE" },
     select: { userId: true, user: { select: { email: true, displayName: true } } },
   });
-  return members.map((member) => ({ userId: member.userId, name: member.user.displayName?.trim() || member.user.email.split("@")[0] })).sort((a, b) => a.name.localeCompare(b.name));
+  return members.map((member) => ({ userId: member.userId, name: memberName(member.user) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // Owners and Admins see every event; anyone else sees the ones they check.

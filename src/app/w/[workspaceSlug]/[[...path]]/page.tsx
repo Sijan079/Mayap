@@ -6,6 +6,7 @@ import TeamsScreen from "@/features/mayap/app/teams-screen";
 import EventsScreen from "@/features/mayap/events/events-screen";
 import AttendanceScreen from "@/features/mayap/events/attendance-screen";
 import ReportScreen from "@/features/mayap/events/report-screen";
+import { listMembers } from "@/features/mayap/members/member-queries";
 import { getReport, getSheet, listEvents } from "@/features/mayap/events/event-queries";
 import SettingsScreen from "@/features/mayap/app/settings-screen";
 import { loadPeoplePermissions, requireMayapPeopleView } from "@/features/mayap/people/people-access";
@@ -17,7 +18,7 @@ type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// People and Teams read the database (read-only for now); Settings still shows sample members. The old modules (Services, Songs,
+// Every screen reads the database. The old modules (Services, Songs,
 // Media Tools, Events, Announcements, Site, Captions) are hidden here; their code and data are kept.
 export default async function WorkspacePathPage({ params, searchParams }: PageProps) {
   const { workspaceSlug, path = [] } = await params;
@@ -60,8 +61,8 @@ export default async function WorkspacePathPage({ params, searchParams }: PagePr
       return <TeamsScreen workspaceSlug={workspaceSlug} initial={await listTeams(people)} canEdit={(await loadPeoplePermissions(people)).canEdit} />;
     }
     case "settings": {
-      const workspace = await prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
-      return <SettingsScreen workspaceSlug={workspaceSlug} workspaceName={workspace?.name ?? ""} />;
+      const [workspace, members] = await Promise.all([prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } }), listMembers(context)]);
+      return <SettingsScreen workspaceSlug={workspaceSlug} workspaceName={workspace?.name ?? ""} members={members} />;
     }
     default:
       notFound();
