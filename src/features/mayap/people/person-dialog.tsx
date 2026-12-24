@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { repeatable } from "@/features/mayap/ui/pending";
 import { jsonBody, request } from "@/features/mayap/ui/request";
 import { btnGhost, field, icon, label as labelStyle } from "@/features/mayap/ui/styles";
 import FieldEditor, { fieldsUrl } from "./field-editor";
@@ -39,6 +40,7 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
   const [fields, setFields] = useState<PersonFieldRecord[]>([]);
   const [canAddFields, setCanAddFields] = useState(false);
   const [addingField, setAddingField] = useState(false);
+  const [withId] = useState(repeatable);
   const base = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/people`;
 
   useEffect(() => {
@@ -96,7 +98,7 @@ export default function PersonDialog({ workspaceSlug, teams, personId, onClose, 
     setError("");
     try {
       const body = { ...form, baptismDate: form.baptismStatus === "BAPTIZED" ? form.baptismDate : "" };
-      await request("save this person", personId ? `${base}/${encodeURIComponent(personId)}` : base, jsonBody(personId ? "PATCH" : "POST", body));
+      await request("save this person", personId ? `${base}/${encodeURIComponent(personId)}` : base, personId ? jsonBody("PATCH", body) : jsonBody("POST", withId(body)));
       onSaved();
     } catch (failure) {
       setError((failure as Error).message);

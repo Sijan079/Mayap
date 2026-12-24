@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import TeamDialog from "@/features/mayap/people/team-dialog";
 import type { TeamRecord, TeamsResult } from "@/features/mayap/people/people-types";
-import { Dialog, FloatingAdd, HeaderButton, Problem, RestoreButton, RowMenu, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { ConfirmDialog, FloatingAdd, HeaderButton, Problem, RestoreButton, RowMenu, Tabs } from "@/features/mayap/ui/parts";
+import { RowsSkeleton } from "@/features/mayap/ui/page-skeleton";
 import { request } from "@/features/mayap/ui/request";
 import { showSaved } from "@/features/mayap/ui/saved";
+import { usePending } from "@/features/mayap/ui/use-pending";
 import { avatar, badge, card, count, initials, page, people, tableHead, title } from "@/features/mayap/ui/styles";
 
 type Props = { workspaceSlug: string; initial: TeamsResult; canEdit: boolean };
@@ -21,6 +23,9 @@ export default function TeamsScreen({ workspaceSlug, initial, canEdit }: Props) 
   const [archiving, setArchiving] = useState<TeamRecord | null>(null);
   const [problem, setProblem] = useState("");
   const base = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/teams`;
+  const { run, pending } = usePending();
+  // The archived list is read the first time it is opened. Until then it is unknown, not empty.
+  const unread = view === "archived" && archived === null;
   const teams = view === "active" ? result.teams : (archived ?? []);
 
   async function load(next: "active" | "archived") {
@@ -41,21 +46,18 @@ export default function TeamsScreen({ workspaceSlug, initial, canEdit }: Props) 
     router.refresh();
   }
   async function move(team: TeamRecord, step: "archive" | "restore") {
+    await request(`${step} the team`, `${base}/${encodeURIComponent(team.id)}/${step}`, { method: "POST" });
+    // Still busy until the list shows it.
+    await load(view);
     setArchiving(null);
-    let failure = "";
-    try {
-      await request(`${step} the team`, `${base}/${encodeURIComponent(team.id)}/${step}`, { method: "POST" });
-      showSaved(step === "archive" ? "Archived" : "Restored");
-    } catch (error) {
-      failure = (error as Error).message;
-    }
-    await changed();
-    if (failure) setProblem(failure);
+    showSaved(step === "archive" ? "Archived" : "Restored");
+    router.refresh();
   }
+  const restore = (team: TeamRecord) => run(team.id, () => move(team, "restore").catch(async (failure: Error) => { await load(view); setProblem(failure.message); }));
 
   const actions = (team: TeamRecord) =>
     !canEdit ? null
-    : view === "archived" ? <RestoreButton name={team.name} onClick={() => void move(team, "restore")} />
+    : view === "archived" ? <RestoreButton name={team.name} busy={pending(team.id)} onClick={() => void restore(team)} />
     : <RowMenu name={team.name} actions={[{ label: "Edit", Icon: Pencil, run: () => setEditing(team) }, { label: "Archive", Icon: Archive, run: () => setArchiving(team) }]} />;
   const none = view === "active" ? "No teams." : "No archived teams.";
 
@@ -69,6 +71,7 @@ export default function TeamsScreen({ workspaceSlug, initial, canEdit }: Props) 
       {canEdit ? <Tabs label="Teams" items={[{ id: "active", name: "Active" }, { id: "archived", name: "Archived" }]} value={view} onChange={(next) => void load(next)} /> : null}
       <Problem text={problem} />
 
+      {unread ? (problem ? null : <RowsSkeleton label="Loading teams" />) : <>
       <ul className={`${card} m-0 list-none divide-y divide-my-line overflow-hidden p-0 @min-[640px]:hidden`}>
         {teams.map((team) => (
           <li key={team.id} className="flex min-h-16 items-center gap-3 py-3 pl-4 pr-2">
@@ -121,12 +124,13 @@ export default function TeamsScreen({ workspaceSlug, initial, canEdit }: Props) 
           </tbody>
         </table>
       </div>
+      </>}
 
       {editing ? <TeamDialog workspaceSlug={workspaceSlug} team={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { showSaved(); void changed(); }} /> : null}
       {archiving ? (
-        <Dialog heading={`Archive ${archiving.name}?`} onClose={() => setArchiving(null)} onSubmit={() => void move(archiving, "archive")} submit={<SubmitButton label="Archive" Icon={Archive} />}>
+        <ConfirmDialog heading={`Archive ${archiving.name}?`} label="Archive" Icon={Archive} onConfirm={() => move(archiving, "archive")} onClose={() => setArchiving(null)}>
           <p className="m-0 text-my-ink-mid">People stay. Restoring brings them back to this team.</p>
-        </Dialog>
+        </ConfirmDialog>
       ) : null}
       {canEdit ? <FloatingAdd label="Add team" onClick={() => setEditing("new")} /> : null}
     </main>

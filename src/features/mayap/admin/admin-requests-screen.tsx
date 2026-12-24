@@ -4,10 +4,11 @@ import { Check, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { HeaderAccountMenu, type AccountInfo } from "@/features/mayap/app/account-menu";
 import { RowsSkeleton } from "@/features/mayap/ui/page-skeleton";
-import { Problem, Tabs } from "@/features/mayap/ui/parts";
+import { BusyIcon, Problem, Tabs } from "@/features/mayap/ui/parts";
 import { request } from "@/features/mayap/ui/request";
 import { SavedMessage, showSaved } from "@/features/mayap/ui/saved";
-import { btnSecondary, btnTonal, card, icon, page, tableHead, title } from "@/features/mayap/ui/styles";
+import { btnSecondary, btnTonal, card, page, tableHead, title } from "@/features/mayap/ui/styles";
+import { usePending } from "@/features/mayap/ui/use-pending";
 import TopBar from "@/features/mayap/ui/top-bar";
 import AdminWorkspacesPanel from "./admin-workspaces-panel";
 import { REQUEST_TABS } from "./admin-view";
@@ -19,12 +20,17 @@ export default function AdminRequestsScreen({ initial, account }: { initial: Adm
   const [result, setResult] = useState(initial);
   const [problem, setProblem] = useState("");
   const latest = useRef(0);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { run, pending } = usePending();
+  const deciding = (id: string) => pending(`approve ${id}`) || pending(`reject ${id}`);
   const [loading, setLoading] = useState<RequestTabId | null>(null);
   const [view, setView] = useState<"requests" | "workspaces">("requests");
 
   async function decide(id: string, action: "approve" | "reject") {
-    setBusy(id);
+    if (deciding(id)) return;
+    await run(`${action} ${id}`, () => send(id, action));
+  }
+
+  async function send(id: string, action: "approve" | "reject") {
     setProblem("");
     try {
       await request(`${action} the request`, `/api/admin/workspace-requests/${encodeURIComponent(id)}/${action}`, { method: "POST" });
@@ -34,8 +40,6 @@ export default function AdminRequestsScreen({ initial, account }: { initial: Adm
       // Someone else may have decided it already: the refreshed list shows where it went.
       await choose("pending");
       setProblem((failure as Error).message);
-    } finally {
-      setBusy(null);
     }
   }
 
@@ -81,8 +85,8 @@ export default function AdminRequestsScreen({ initial, account }: { initial: Adm
                 </span>
                 {result.status === "PENDING" ? (
                   <span className="flex shrink-0 gap-2">
-                    <button type="button" aria-label={`Reject ${row.workspaceName}`} title="Reject" disabled={busy === row.id} onClick={() => void decide(row.id, "reject")} className={`${btnSecondary} h-12 w-12 !px-0`}><X className={icon} strokeWidth={1.75} aria-hidden="true" /></button>
-                    <button type="button" aria-label={`Approve ${row.workspaceName}`} title="Approve" disabled={busy === row.id} onClick={() => void decide(row.id, "approve")} className={`${btnTonal} h-12 w-12 !px-0`}><Check className={icon} strokeWidth={1.75} aria-hidden="true" /></button>
+                    <button type="button" aria-label={`Reject ${row.workspaceName}`} title="Reject" disabled={deciding(row.id)} aria-busy={pending(`reject ${row.id}`)} onClick={() => void decide(row.id, "reject")} className={`${btnSecondary} h-12 w-12 !px-0`}><BusyIcon busy={pending(`reject ${row.id}`)} Icon={X} /></button>
+                    <button type="button" aria-label={`Approve ${row.workspaceName}`} title="Approve" disabled={deciding(row.id)} aria-busy={pending(`approve ${row.id}`)} onClick={() => void decide(row.id, "approve")} className={`${btnTonal} h-12 w-12 !px-0`}><BusyIcon busy={pending(`approve ${row.id}`)} Icon={Check} /></button>
                   </span>
                 ) : null}
               </li>
@@ -115,8 +119,8 @@ export default function AdminRequestsScreen({ initial, account }: { initial: Adm
                     <td className="px-4 py-3">
                       {result.status === "PENDING" ? (
                         <span className="flex justify-end gap-2">
-                          <button type="button" disabled={busy === row.id} onClick={() => void decide(row.id, "reject")} className={`${btnSecondary} min-h-11 px-4`}><X className={icon} strokeWidth={1.75} aria-hidden="true" />Reject</button>
-                          <button type="button" disabled={busy === row.id} onClick={() => void decide(row.id, "approve")} className={`${btnTonal} min-h-11 px-4`}><Check className={icon} strokeWidth={1.75} aria-hidden="true" />Approve</button>
+                          <button type="button" disabled={deciding(row.id)} aria-busy={pending(`reject ${row.id}`)} onClick={() => void decide(row.id, "reject")} className={`${btnSecondary} min-h-11 px-4`}><BusyIcon busy={pending(`reject ${row.id}`)} Icon={X} />Reject</button>
+                          <button type="button" disabled={deciding(row.id)} aria-busy={pending(`approve ${row.id}`)} onClick={() => void decide(row.id, "approve")} className={`${btnTonal} min-h-11 px-4`}><BusyIcon busy={pending(`approve ${row.id}`)} Icon={Check} />Approve</button>
                         </span>
                       ) : null}
                     </td>

@@ -64,7 +64,7 @@ export default function FieldEditor({ workspaceSlug, existing, onCancel, onSaved
       </div>
       <Problem text={error} />
       <div className="flex justify-end gap-3">
-        <button type="button" onClick={onCancel} className={btnSecondary}><X className={icon} strokeWidth={1.75} aria-hidden="true" />Cancel</button>
+        <button type="button" disabled={saving} onClick={onCancel} className={btnSecondary}><X className={icon} strokeWidth={1.75} aria-hidden="true" />Cancel</button>
         <SubmitButton label={existing ? "Save" : "Add"} {...(existing ? {} : { Icon: Plus })} busy={saving} disabled={!name.trim()} onClick={() => void save()} />
       </div>
     </div>

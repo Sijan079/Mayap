@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// What a caller may send when adding or editing a person. Anything else (workspace, audit fields, id) is dropped.
+// What a caller may send when adding or editing a person. Anything else (workspace, audit fields) is dropped.
 // A person is never archived here: that has its own route.
 
 export const EDITABLE_STATUSES = ["VISITOR", "REGULAR", "MEMBER", "INACTIVE"] as const;
@@ -71,6 +71,8 @@ function checkBaptism(value: { baptismStatus?: string; baptismDate?: string | nu
 
 const createSchema = z
   .object({
+    // Made by the form, so the same form sent twice is one person.
+    id: z.uuid("Reload the page and try again.").optional(),
     firstName: shape.firstName,
     lastName: shape.lastName,
     status: shape.status.default("REGULAR"),

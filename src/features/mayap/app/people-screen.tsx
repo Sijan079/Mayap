@@ -3,10 +3,12 @@
 import { Archive, Download, Pencil, Plus, Search, Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BackLink, Dialog, FloatingAdd, HeaderButton, Pager, Problem, RestoreButton, RowMenu, SubmitButton, Tabs } from "@/features/mayap/ui/parts";
+import { BackLink, ConfirmDialog, FloatingAdd, HeaderButton, Pager, Problem, RestoreButton, RowMenu, Tabs } from "@/features/mayap/ui/parts";
+import { RowsSkeleton } from "@/features/mayap/ui/page-skeleton";
 import { request } from "@/features/mayap/ui/request";
 import { showSaved } from "@/features/mayap/ui/saved";
 import { avatar, card, count, field, heading, initials, page as pageStyle, tableHead, title } from "@/features/mayap/ui/styles";
+import { usePending } from "@/features/mayap/ui/use-pending";
 import type { PeopleListResult, PersonDetailRecord, PersonListItem, TeamRecord } from "@/features/mayap/people/people-types";
 import { ARCHIVED_FILTER, pageWindow, peopleFilter } from "@/features/mayap/people/people-view";
 import PersonDialog from "@/features/mayap/people/person-dialog";
@@ -34,6 +36,12 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
     setAt({ teamId: id, page: 1 });
   };
   const [failed, setFailed] = useState(false);
+  // What the rows on screen were loaded for. Until it catches up, the page shows that it is loading.
+  const [loadedFor, setLoadedFor] = useState({ teamId: initialFilter, page: 1, search: "" });
+  const asked = query.trim();
+  const elsewhere = loadedFor.teamId !== teamId || (loadedFor.page !== page && loadedFor.search === asked);
+  const waiting = !failed && (elsewhere || loadedFor.search !== asked);
+  const { run, pending } = usePending();
   const [open, setOpen] = useState<PersonListItem | null>(null);
   const [dialog, setDialog] = useState<{ id?: string } | null>(null);
   const [archiving, setArchiving] = useState<PersonListItem | null>(null);
@@ -47,7 +55,10 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
   const [arrived, setArrived] = useState(initial);
   if (arrived !== initial) {
     setArrived(initial);
-    if (teamId === initialFilter && !query.trim() && page === 1) setResult(initial);
+    if (teamId === initialFilter && !query.trim() && page === 1) {
+      setResult(initial);
+      setLoadedFor({ teamId, page: 1, search: "" });
+    }
   }
   const firstRun = useRef(true);
   const canCreate = result.canCreate === true;
@@ -60,6 +71,7 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
     }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
+      setFailed(false);
       const params = new URLSearchParams({ page: String(page), pageSize: String(initial.pageSize) });
       if (query.trim()) params.set("search", query.trim());
       if (archivedView) params.set("archived", "1");
@@ -69,8 +81,8 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
         if (!response.ok) throw new Error("load failed");
         const next = (await response.json()) as PeopleListResult;
         setResult(next);
+        setLoadedFor({ teamId, page, search: query.trim() });
         if (!query.trim() && !teamId) setEveryone(next.total);
-        setFailed(false);
       } catch (error) {
         if ((error as Error).name !== "AbortError") setFailed(true);
       }
@@ -82,18 +94,19 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
   }, [workspaceSlug, query, teamId, archivedView, page, initial.pageSize, initialFilter, reload]);
 
   const base = `/api/workspaces/${encodeURIComponent(workspaceSlug)}/mayap/people`;
-  async function archive(id: string, archived: boolean) {
-    setArchiving(null);
+  async function move(id: string, step: "archive" | "restore") {
     setProblem("");
-    try {
-      await request(`${archived ? "archive" : "restore"} this person`, `${base}/${encodeURIComponent(id)}/${archived ? "archive" : "restore"}`, { method: "POST" });
-      showSaved(archived ? "Archived" : "Restored");
-      setOpen(null);
-      setReload((value) => value + 1);
-    } catch (failure) {
-      setProblem((failure as Error).message);
-    }
+    await request(`${step} this person`, `${base}/${encodeURIComponent(id)}/${step}`, { method: "POST" });
+    // Off this list at once, so it cannot be pressed again; the fresh list follows.
+    setResult((now) => ({ ...now, items: now.items.filter((person) => person.id !== id), total: Math.max(0, now.total - 1) }));
+    setPicked((now) => new Set([...now].filter((picked) => picked !== id)));
+    setEveryone((now) => now + (step === "archive" ? -1 : 1));
+    setArchiving(null);
+    setOpen(null);
+    showSaved(step === "archive" ? "Archived" : "Restored");
+    setReload((value) => value + 1);
   }
+  const restore = (person: PersonListItem) => run(person.id, () => move(person.id, "restore").catch((failure: Error) => setProblem(failure.message)));
   const saved = () => {
     showSaved();
     setProblem("");
@@ -105,9 +118,9 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
     <>
       {dialog ? <PersonDialog workspaceSlug={workspaceSlug} teams={teams} personId={dialog.id} onClose={() => setDialog(null)} onSaved={saved} /> : null}
       {archiving ? (
-        <Dialog heading={`Archive ${archiving.name}?`} onClose={() => setArchiving(null)} onSubmit={() => void archive(archiving.id, true)} submit={<SubmitButton label="Archive" Icon={Archive} />}>
+        <ConfirmDialog heading={`Archive ${archiving.name}?`} label="Archive" Icon={Archive} onConfirm={() => move(archiving.id, "archive")} onClose={() => setArchiving(null)}>
           <p className="m-0 text-my-ink-mid">Hidden from People. Data is kept.</p>
-        </Dialog>
+        </ConfirmDialog>
       ) : null}
     </>
   );
@@ -137,8 +150,7 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
     const ids: string[] = [];
     for (let at = 1; ids.length < result.total; at += 1) {
       const params = new URLSearchParams({ page: String(at), pageSize: "100", search: query.trim(), teamId });
-      const response = await fetch(`${base}?${params}`);
-      if (!response.ok) return setFailed(true);
+      const response = await request("select everyone", `${base}?${params}`);
       const next = (await response.json()) as PeopleListResult;
       if (next.items.length === 0) break;
       ids.push(...next.items.map((person) => person.id));
@@ -175,8 +187,10 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
       <Problem text={failed ? "Could not load people. Check your connection." : ""} />
       <Problem text={problem} />
 
+      {/* Another tab or page: stand-in rows. Typing keeps the rows, faded, until the new ones come. */}
+      {elsewhere ? (waiting ? <RowsSkeleton label="Loading people" rows={6} /> : null) : <>
       {/* Phone: a list entry per person. */}
-      <ul className={`${card} m-0 list-none divide-y divide-my-line overflow-hidden p-0 sm:hidden`}>
+      <ul aria-busy={waiting} className={`${card} m-0 list-none divide-y divide-my-line overflow-hidden p-0 transition-opacity sm:hidden ${waiting ? "opacity-50" : ""}`}>
         {people.map((person) => (
           <li key={person.id} className={`relative flex items-center ${archivedView ? "" : "hover:bg-my-sand"}`}>
             {selectable ? (
@@ -188,7 +202,7 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
               <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3">
                 <span className={`${avatar} h-10 w-10 text-sm`}>{initials(person.name)}</span>
                 <span className="min-w-0 flex-1 truncate font-semibold">{person.name}</span>
-                <RestoreButton name={person.name} onClick={() => void archive(person.id, false)} />
+                <RestoreButton name={person.name} busy={pending(person.id)} onClick={() => void restore(person)} />
               </div>
             ) : (
               <button type="button" onClick={() => setOpen(person)} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left after:absolute after:inset-0">
@@ -206,7 +220,7 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
       </ul>
 
       {/* Large screens: a table, Name left-aligned, every other column centred. */}
-      <div className={`${card} relative hidden overflow-x-auto sm:block`}>
+      <div aria-busy={waiting} className={`${card} relative hidden overflow-x-auto transition-opacity sm:block ${waiting ? "opacity-50" : ""}`}>
         <table className="w-full border-collapse">
           <thead className={tableHead}>
             <tr>
@@ -242,7 +256,7 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
                 <td className="hidden whitespace-nowrap px-4 py-3 text-center lg:table-cell">{person.status}</td>
                 <td className="hidden whitespace-nowrap px-4 py-3 text-center text-my-ink-mid lg:table-cell">{person.added}</td>
                 <td className={`sticky right-0 z-10 bg-my-card bg-clip-padding px-2 py-3 text-center ${archivedView ? "" : "group-hover:bg-my-sand"}`}>
-                  {canEdit ? (archivedView ? <RestoreButton name={person.name} onClick={() => void archive(person.id, false)} /> : more(person)) : null}
+                  {canEdit ? (archivedView ? <RestoreButton name={person.name} busy={pending(person.id)} onClick={() => void restore(person)} /> : more(person)) : null}
                 </td>
               </tr>
             ))}
@@ -252,6 +266,7 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
       </div>
 
       {result.total > 0 ? <Pager from={shown.from} to={shown.to} total={result.total} previous={result.page > 1 ? () => setPage(result.page - 1) : undefined} next={hasNext ? () => setPage(result.page + 1) : undefined} /> : null}
+      </>}
 
       {canCreate && picked.size === 0 ? <FloatingAdd label="Add person" onClick={() => setDialog({})} /> : null}
       {selectable && picked.size > 0 ? (
@@ -260,7 +275,8 @@ export default function PeopleScreen({ workspaceSlug, initial, initialFilter, to
           teams={teams}
           ids={[...picked]}
           total={result.total}
-          onSelectAll={() => void tickAll()}
+          selecting={pending("all")}
+          onSelectAll={() => { setProblem(""); void run("all", () => tickAll().catch((failure: Error) => setProblem(failure.message))); }}
           onClear={() => setPicked(new Set())}
           onAdded={() => { setPicked(new Set()); setReload((value) => value + 1); }}
         />
@@ -327,7 +343,7 @@ function PersonDetail({ workspaceSlug, person, canEdit, onBack, onEdit, onArchiv
       <div className="flex items-center gap-4 @max-[479px]:flex-col @max-[479px]:gap-3 @max-[479px]:text-center">
         <span className={`${avatar} h-16 w-16 text-xl`}>{initials(person.name)}</span>
         <div className="flex min-w-0 flex-1 flex-col gap-1 @max-[479px]:flex-none">
-          <h1 className={`${title} !whitespace-normal break-words`}>{person.name}</h1>
+          <h1 className={`${title} !whitespace-normal !break-words`}>{person.name}</h1>
           <span className="text-my-ink-mid">{person.team} · {person.status}</span>
         </div>
         <span className="flex @max-[479px]:hidden">{actions}</span>

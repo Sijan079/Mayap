@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, Download, Minus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { RowsSkeleton } from "@/features/mayap/ui/page-skeleton";
 import { HeaderButton, Problem } from "@/features/mayap/ui/parts";
 import { avatar, card, field, initials, label, page, tableHead, title } from "@/features/mayap/ui/styles";
 import { rate } from "./event-rules";
@@ -18,19 +19,33 @@ function Cell({ mark }: { mark: boolean | null }) {
 
 export default function ReportScreen({ workspaceSlug, initial }: { workspaceSlug: string; initial: ReportData }) {
   const [data, setData] = useState(initial);
-  const [length, setLength] = useState(4);
   const [problem, setProblem] = useState("");
-  const { types, typeId, dates, people } = data;
+  const { types, dates, people } = data;
+  // What the two menus say. The list below follows once it has loaded.
+  const [chosen, setChosen] = useState({ typeId: initial.typeId, length: 4 });
+  const { typeId, length } = chosen;
+  const [loading, setLoading] = useState(false);
+  const latest = useRef(0);
+  const kept = useRef(chosen);
   const load = async (nextType: string, nextLength: number) => {
-    setLength(nextLength);
+    const ticket = ++latest.current;
+    const next = { typeId: nextType, length: nextLength };
+    setChosen(next);
+    setLoading(true);
     const response = await fetch(`${eventsUrl(workspaceSlug)}/report?${new URLSearchParams({ typeId: nextType, length: String(nextLength) })}`, { cache: "no-store" }).catch(() => null);
-    setProblem(response?.ok ? "" : "Could not load attendance. Try again.");
-    if (response?.ok) setData((await response.json()) as ReportData);
+    const body = response?.ok ? ((await response.json().catch(() => null)) as ReportData | null) : null;
+    // Only the last choice counts, whichever answer comes back first.
+    if (ticket !== latest.current) return;
+    setLoading(false);
+    setProblem(body ? "" : "Could not load attendance. Try again.");
+    if (!body) return setChosen(kept.current);
+    kept.current = next;
+    setData(body);
   };
   useEffect(() => {
     let live = true;
     void fetch(`${eventsUrl(workspaceSlug)}/report?length=4`, { cache: "no-store" })
-      .then(async (response) => { if (response.ok && live) setData((await response.json()) as ReportData); })
+      .then(async (response) => { if (!response.ok) return; const body = (await response.json()) as ReportData; if (live && latest.current === 0) setData(body); })
       .catch(() => {});
     return () => { live = false; };
   }, [workspaceSlug]);
@@ -50,9 +65,9 @@ export default function ReportScreen({ workspaceSlug, initial }: { workspaceSlug
         <label className={label}>Period<select value={length} onChange={(event) => void load(typeId, Number(event.target.value))} className={field}><option value={2}>Last 2</option><option value={4}>Last 4</option></select></label>
       </div>
       <Problem text={problem} />
-      {dates.length === 0 ? <p className="m-0 text-my-ink-muted">No finished events.</p> : null}
+      {loading ? <RowsSkeleton label="Loading attendance" rows={6} /> : dates.length === 0 ? <p className="m-0 text-my-ink-muted">No finished events.</p> : null}
 
-      <ul hidden={dates.length === 0} className={`${card} m-0 list-none divide-y divide-my-line p-0 @min-[640px]:hidden`}>
+      <ul hidden={loading || dates.length === 0} className={`${card} m-0 list-none divide-y divide-my-line p-0 @min-[640px]:hidden`}>
         {people.map((person) => (
           <li key={person.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
             <span className={`${avatar} h-10 w-10 text-sm`}>{initials(person.name)}</span>
@@ -62,7 +77,7 @@ export default function ReportScreen({ workspaceSlug, initial }: { workspaceSlug
         ))}
       </ul>
 
-      <div className={`${card} relative hidden overflow-x-auto ${dates.length > 0 ? "@min-[640px]:block" : ""}`}>
+      <div className={`${card} relative hidden overflow-x-auto ${!loading && dates.length > 0 ? "@min-[640px]:block" : ""}`}>
         <table className="w-full border-collapse">
           <thead className={tableHead}>
             <tr>

@@ -44,6 +44,7 @@ import { runMayapPeopleTests } from "./features/mayap/people/people-view.test.ts
 import { runMayapConsistencyTests } from "./features/mayap/ui/consistency.test.ts";
 import { runMayapInviteTests } from "./features/mayap/members/invite.test.ts";
 import { runMayapMemberTests } from "./features/mayap/members/member-view.test.ts";
+import { runMayapPendingTests } from "./features/mayap/ui/pending.test.ts";
 import { runMayapRequestTests } from "./features/mayap/ui/request.test.ts";
 import { runPeopleUiTests } from "./features/people/people-ui.test.ts";
 import { runMinistryTests } from "./features/ministries/ministry-validation.test.ts";
@@ -103,6 +104,7 @@ runPeopleRoutesTests();
 runMayapPeopleTests();
 runMayapConsistencyTests();
 await runMayapRequestTests();
+await runMayapPendingTests();
 runMayapMemberTests();
 await runMayapInviteTests();
 runWorkspaceRequestTests();

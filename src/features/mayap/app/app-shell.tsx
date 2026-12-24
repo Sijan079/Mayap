@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowLeftRight, CalendarDays, ClipboardCheck, Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen, Settings, UsersRound, UserRound, X } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, ClipboardCheck, Ellipsis, PanelLeftClose, PanelLeftOpen, Settings, UsersRound, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { MayapLogo, MayapMark } from "@/features/mayap/ui/logo";
 import RememberAccount from "@/features/mayap/auth/remember-account";
-import { signOutToLogin } from "@/features/mayap/auth/sign-out";
+import SignOutButton from "@/features/mayap/auth/sign-out-button";
 import AccountMenu, { AccountAvatar, type AccountInfo } from "./account-menu";
 import { SavedMessage } from "@/features/mayap/ui/saved";
 import { badge, btnSecondary, icon } from "@/features/mayap/ui/styles";
@@ -140,9 +140,7 @@ export default function AppShell({ workspaceSlug, workspaceName, account, hidden
             <Link href="/workspaces" className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 font-semibold text-my-ink no-underline hover:bg-my-sand">
               <ArrowLeftRight className="h-5 w-5 text-my-ink-mid" strokeWidth={1.75} aria-hidden="true" /> Switch workspace
             </Link>
-            <button type="button" onClick={() => void signOutToLogin()} className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand">
-              <LogOut className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> Sign out
-            </button>
+            <SignOutButton className="flex min-h-14 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand" />
             <button type="button" onClick={() => setMoreOpen(false)} className={`${btnSecondary} mt-2`}>
               <X className={icon} strokeWidth={1.75} aria-hidden="true" /> Close
             </button>

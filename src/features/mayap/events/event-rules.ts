@@ -33,7 +33,7 @@ const scope = z.enum(["this", "later"]).default("this");
 const clean = (value: string) => value.trim().replace(/\s+/g, " ");
 const typeName = z.string().transform(clean).pipe(z.string().min(1, "Give the type a name.").max(40, "That name is too long."));
 
-export const newEvent = z.object({ typeId: id, date, checkerUserId: userId, weekly: z.boolean().default(false) });
+export const newEvent = z.object({ id: id.optional(), typeId: id, date, checkerUserId: userId, weekly: z.boolean().default(false) });
 // Reassign sends the checker alone, so later dates keep their own type and date.
 export const eventChange = z.object({ typeId: id.optional(), date: date.optional(), checkerUserId: userId, scope });
 export const eventCancel = z.object({ scope });
@@ -41,6 +41,7 @@ export const markChange = z.union([z.object({ all: z.literal(true), personIds: z
 export const newType = z.object({ name: typeName });
 export const typeChange = z.object({ name: typeName.optional(), active: z.boolean().optional() }).refine((value) => value.name !== undefined || value.active !== undefined, "Change something first.");
 export const newVisitor = z.object({
+  id: id.optional(),
   firstName: z.string().transform(clean).pipe(z.string().min(1, "Enter a first name.").max(80, "That name is too long.")),
   lastName: z.string().transform(clean).pipe(z.string().max(80, "That name is too long.")).default(""),
   teamId: id.nullable().default(null),

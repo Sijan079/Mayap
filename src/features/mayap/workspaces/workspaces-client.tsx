@@ -9,7 +9,8 @@ import { jsonBody, request } from "@/features/mayap/ui/request";
 import { badge, btnSecondary, card, chipRole, icon, field, label, page, people, title } from "@/features/mayap/ui/styles";
 import { HeaderAccountMenu } from "@/features/mayap/app/account-menu";
 import RememberAccount from "@/features/mayap/auth/remember-account";
-import { signOutToLogin } from "@/features/mayap/auth/sign-out";
+import SignOutButton from "@/features/mayap/auth/sign-out-button";
+import { untilBack } from "@/features/mayap/ui/pending";
 
 type Invite = { id: string; role: "OWNER" | "ADMIN" | "MEMBER"; workspace: string };
 type Workspace = { slug: string; name: string; role: "OWNER" | "ADMIN" | "MEMBER"; people: number };
@@ -47,6 +48,8 @@ export default function WorkspacesClient({
       const response = await request(`join ${invite.workspace}`, `/api/invitations/${encodeURIComponent(invite.id)}/accept`, { method: "POST" });
       const { slug } = (await response.json()) as { slug: string };
       window.location.assign(`/w/${encodeURIComponent(slug)}`);
+      await untilBack();
+      setJoining(null);
     } catch (failure) {
       setProblem((failure as Error).message);
       setJoining(null);
@@ -76,7 +79,7 @@ export default function WorkspacesClient({
         {deadInvite ? (
           <div className="flex flex-col items-start gap-3">
             <Problem text={`This invite is not for ${email}, or it no longer works. Sign in with the invited email, or ask for a new one.`} />
-            <button type="button" onClick={() => void signOutToLogin(`/workspaces?invite=${encodeURIComponent(deadInvite)}`)} className={btnSecondary}><ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />Use another account</button>
+            <SignOutButton label="Use another account" Icon={ArrowLeftRight} iconClass={icon} next={`/workspaces?invite=${encodeURIComponent(deadInvite)}`} className={btnSecondary} />
           </div>
         ) : null}
         <Problem text={problem} />

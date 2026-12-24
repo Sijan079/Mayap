@@ -2,7 +2,7 @@
 
 import { ArrowRight, Check, ChevronLeft, Download, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { BusyIcon, Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
 import { jsonBody, request } from "@/features/mayap/ui/request";
 import { btnGhost, field as control, icon, label as labelStyle, people } from "@/features/mayap/ui/styles";
 import { fieldsUrl } from "./field-editor";
@@ -48,7 +48,8 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
   }, [workspaceSlug]);
 
   async function choose(file: File | undefined) {
-    if (!file) return;
+    if (!file || busy) return;
+    setBusy(true);
     setError("");
     try {
       if (file.size > MAX_FILE) throw new Error("Use a file under 5 MB.");
@@ -65,6 +66,8 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
       setStep(1);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not read that file. Save it as XLSX or CSV and try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -130,10 +133,10 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
           onDrop={(event) => { event.preventDefault(); void choose(event.dataTransfer.files[0]); }}
           className="flex cursor-pointer flex-col items-center gap-2 rounded-[14px] border-2 border-dashed border-my-field-border px-4 py-10 text-center has-focus-visible:outline-2"
         >
-          <Upload className="h-6 w-6 text-my-brand" strokeWidth={1.75} aria-hidden="true" />
+          <BusyIcon busy={busy} Icon={Upload} className="h-6 w-6 text-my-brand" />
           <span className="font-semibold">Choose a file</span>
           <span className="text-sm text-my-ink-muted">XLSX or CSV</span>
-          <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />
+          <input type="file" disabled={busy} accept=".xlsx,.csv,.txt" className="sr-only" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />
         </label>
       ) : null}
 
@@ -184,7 +187,7 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
               {preview.problems.slice(0, 50).map((item) => (
                 <li key={`${item.row}-${item.column}`} className="grid gap-2 py-3 sm:grid-cols-2 sm:items-center sm:gap-4">
                   <span className="flex flex-col"><span className="font-semibold">Row {item.row} · {item.label}</span><span className="text-sm text-my-danger">{item.reason}</span></span>
-                  <input aria-label={`Row ${item.row} ${item.label}`} value={sheet.rows[item.row - 2]?.[item.column] ?? ""} onChange={(event) => setCell(item.row, item.column, event.target.value)} className={control} />
+                  <input aria-label={`Row ${item.row} ${item.label}`} disabled={busy} value={sheet.rows[item.row - 2]?.[item.column] ?? ""} onChange={(event) => setCell(item.row, item.column, event.target.value)} className={control} />
                 </li>
               ))}
             </ul>
@@ -194,7 +197,7 @@ export default function ImportDialog({ workspaceSlug, onClose, onImported }: { w
               <legend className="p-0 font-semibold text-my-ink-mid">Duplicates · tick to add anyway</legend>
               {preview.duplicates.slice(0, 100).map((item) => (
                 <label key={item.row} className="flex min-h-11 cursor-pointer items-center gap-3">
-                  <input type="checkbox" checked={addAnyway.includes(item.row)} onChange={() => { const next = addAnyway.includes(item.row) ? addAnyway.filter((row) => row !== item.row) : [...addAnyway, item.row]; setAddAnyway(next); void send(true, next); }} className="h-5 w-5 shrink-0 accent-my-brand" />
+                  <input type="checkbox" disabled={busy} checked={addAnyway.includes(item.row)} onChange={() => { const next = addAnyway.includes(item.row) ? addAnyway.filter((row) => row !== item.row) : [...addAnyway, item.row]; setAddAnyway(next); void send(true, next); }} className="h-5 w-5 shrink-0 accent-my-brand" />
                   <span className="min-w-0">Row {item.row} · {item.name} <span className="text-sm text-my-ink-muted">{item.reason}</span></span>
                 </label>
               ))}

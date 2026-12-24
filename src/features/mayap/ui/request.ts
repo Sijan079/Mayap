@@ -19,4 +19,7 @@ export async function request(what: string, url: string, init?: RequestInit): Pr
   throw new Error(response.status === 404 ? `${reason} Reload the page.` : reason);
 }
 
+// A list read again after a save. The save already worked, so null only means the list is a little old.
+export const readJson = <T,>(url: string) => fetch(url, { cache: "no-store" }).then((response) => (response.ok ? (response.json() as Promise<T>) : null)).catch(() => null);
+
 export const jsonBody = (method: "POST" | "PATCH" | "DELETE", body: object): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

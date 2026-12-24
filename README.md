@@ -197,6 +197,9 @@ Optional:
 - `APP_URL`: public application URL, used for shared caption links
 - `NEXT_PUBLIC_SUPABASE_URL` and
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Supabase Auth SSR configuration
+- `MAIL_USER` and `MAIL_APP_PASSWORD`: the Gmail account invites are sent from, and its app password (Google
+  Account, 2-Step Verification on, then App passwords). Without them, invites still work with a link sent by hand.
+  In production `APP_URL` must be set too, because the emailed link uses it.
 - `SUPABASE_SECRET_KEY`: server-only Supabase admin key
 - `OPENAI_API_KEY`: AI-assisted lyric cleanup and image generation
 - `CRON_SECRET`: server-only secret (at least 32 random characters) that protects
@@ -257,7 +260,7 @@ rotate it in Google Cloud Console before continuing.
 Supabase Auth provides user sessions. Each church is a
 workspace addressed at `/w/{workspaceSlug}`. Access requires an active
 workspace membership. Owners and Admins
-invite by email in Settings: the app makes a link, which they send themselves. It works for 7 days and only for
+invite by email in Settings: the app emails a link, and also shows it to send by hand. It works for 30 days and only for
 someone signed in with that email. Members see only
 what their per-module, per-action grants allow; the Member default for new
 modules is no access. Accounts are for the church's tech team; congregants do

@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronsUpDown, LayoutGrid, LogOut, Shield } from "lucide-react";
+import { ChevronsUpDown, LayoutGrid, Shield } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { signOutToLogin } from "@/features/mayap/auth/sign-out";
+import SignOutButton from "@/features/mayap/auth/sign-out-button";
 import { LAST_ACCOUNT_KEY, parseLastAccount } from "@/features/mayap/auth/last-account";
 import { avatar, initials } from "@/features/mayap/ui/styles";
 
@@ -69,9 +69,7 @@ export default function AccountMenu({ account, collapsed }: { account: AccountIn
             </span>
           </div>
           <span className="my-1 h-px bg-my-line" aria-hidden="true" />
-          <button type="button" role="menuitem" onClick={() => void signOutToLogin()} className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand">
-            <LogOut className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> Sign out
-          </button>
+          <SignOutButton menu className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand" />
         </div>
       ) : null}
       <button
@@ -146,9 +144,7 @@ export function HeaderAccountMenu({ account, isPlatformAdmin, showWorkspaces = f
               <Shield className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> Admin panel
             </Link>
           ) : null}
-          <button type="button" role="menuitem" onClick={() => void signOutToLogin()} className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand">
-            <LogOut className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /> Sign out
-          </button>
+          <SignOutButton menu className="flex min-h-12 items-center gap-3 rounded-[10px] px-3 text-left font-semibold text-my-danger hover:bg-my-sand" />
         </div>
       ) : null}
     </div>

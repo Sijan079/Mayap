@@ -36,6 +36,24 @@ export function runMayapConsistencyTests() {
   assert.ok(typed.length >= 7, "the forms were found");
   assert.deepEqual(typed.filter(({ dialog }) => !/\bdirty=/.test(dialog)).map(({ file }) => file), [], "forms ask before losing what was typed");
 
+  // Every button that saves shows it is working and cannot be pressed twice. These three send nothing.
+  const LOCAL = /label=\{copied|onClick=\{onClose\}|disabled=\{!url\.trim/;
+  const unguarded = screens.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/<SubmitButton[\s\S]*?\/>/g)].filter(([button]) => !/\bbusy=/.test(button) && !LOCAL.test(button)).map(([button]) => `${file}: ${button}`));
+  assert.deepEqual(unguarded, [], "save buttons pass busy (use ConfirmDialog for a question)");
+  assert.match(readFileSync(`${ROOT}/ui/parts.tsx`, "utf8"), /if \(busy \|\| pressed\.current\) return;/, "a dialog sends once per press");
+  // After a save the dialog waits for the list, so a list that fails to load must never throw.
+  for (const file of ["events-screen", "attendance-screen"]) assert.doesNotMatch(readFileSync(`${ROOT}/events/${file}.tsx`, "utf8").split("const reload")[1].split("useEffect")[0], /await response\.json/, `${file}: read the list with readJson`);
+  const signOut = screens.filter((file) => !file.endsWith("/auth/sign-out-button.tsx") && /signOutToLogin/.test(readFileSync(file, "utf8")));
+  assert.deepEqual(signOut, [], "use SignOutButton");
+
+  // An event's title never splits a word: the buttons beside it shrink first, by the space the page really has.
+  const event = readFileSync(`${ROOT}/events/attendance-screen.tsx`, "utf8");
+  assert.doesNotMatch(event, /flex min-w-0 flex-1 flex-wrap[^"]*">\s*<h1/, "the title keeps room for its longest word");
+  // globals.css lets headings split anywhere, which also hides their longest word from the layout.
+  const splits = screens.filter((file) => /<h1[^>]*[^!]break-words/.test(readFileSync(file, "utf8")));
+  assert.deepEqual(splits, [], "titles use !break-words");
+  assert.match(event, /sm:@max-\[599px\]:sr-only/, "the tabs drop to icons when the page is narrow");
+
   // Events is weekly work, so phones show it in the bottom bar.
   assert.match(readFileSync(`${ROOT}/app/app-shell.tsx`, "utf8"), /const PHONE_TABS = 3;/);
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { driveName, eventDetails, isDriveLink, pickedFile, markChange, mayTakeAttendance, newEvent, nameKey, rate, todayIn, weeklyDates } from "./event-rules.ts";
+import { driveName, eventDetails, isDriveLink, pickedFile, markChange, mayTakeAttendance, newEvent, newVisitor, nameKey, rate, todayIn, weeklyDates } from "./event-rules.ts";
 
 export function runEventRulesTests() {
   const id = "3f2b8c1e-1111-4222-8333-944455556666";
@@ -15,6 +15,10 @@ export function runEventRulesTests() {
   assert.equal(nameKey("Jun", "Dela  Cruz"), nameKey("jun dela", "Cruz"));
   assert.ok(newEvent.safeParse({ typeId: id, date: "2026-12-27", checkerUserId: "u" }).success);
   assert.ok(!newEvent.safeParse({ typeId: id, date: "2026-02-30", checkerUserId: "u" }).success);
+  // The form sends its own id, so sending it twice adds one event.
+  assert.equal(newEvent.safeParse({ id, typeId: id, date: "2026-12-27", checkerUserId: "u" }).data?.id, id);
+  assert.equal(newVisitor.safeParse({ id, firstName: "Ana" }).data?.id, id);
+  assert.ok(!newEvent.safeParse({ id: "1", typeId: id, date: "2026-12-27", checkerUserId: "u" }).success);
   assert.ok(markChange.safeParse({ personId: id, present: null }).success);
   assert.ok(!markChange.safeParse({ personId: id }).success);
 

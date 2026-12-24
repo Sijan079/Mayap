@@ -3,16 +3,17 @@
 import { Power, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RowsSkeleton } from "@/features/mayap/ui/page-skeleton";
-import { Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
+import { BusyIcon, Dialog, Problem, SubmitButton } from "@/features/mayap/ui/parts";
 import { jsonBody, request } from "@/features/mayap/ui/request";
 import { showSaved } from "@/features/mayap/ui/saved";
 import { btnSecondary, btnTonal, card, field, icon, label, tableHead } from "@/features/mayap/ui/styles";
+import { usePending } from "@/features/mayap/ui/use-pending";
 import type { AdminWorkspaceRow } from "./workspace-types";
 
 export default function AdminWorkspacesPanel() {
   const [rows, setRows] = useState<AdminWorkspaceRow[] | null>(null);
   const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
+  const { run, pending } = usePending();
   const [deleting, setDeleting] = useState<AdminWorkspaceRow | null>(null);
   const latest = useRef(0);
 
@@ -35,8 +36,8 @@ export default function AdminWorkspacesPanel() {
     void load();
   }, [load]);
 
-  async function toggle(row: AdminWorkspaceRow) {
-    setBusy(row.id);
+  const toggle = (row: AdminWorkspaceRow) => run(row.id, () => turn(row));
+  async function turn(row: AdminWorkspaceRow) {
     setProblem("");
     try {
       await request(`turn ${row.active ? "off" : "on"} ${row.name}`, `/api/admin/workspaces/${encodeURIComponent(row.id)}/${row.active ? "deactivate" : "activate"}`, { method: "POST" });
@@ -44,8 +45,6 @@ export default function AdminWorkspacesPanel() {
       await load();
     } catch (failure) {
       setProblem((failure as Error).message);
-    } finally {
-      setBusy(null);
     }
   }
 
@@ -67,9 +66,9 @@ export default function AdminWorkspacesPanel() {
                   </span>
                   <span className="flex shrink-0 gap-2">
                     {row.active ? null : (
-                      <button type="button" aria-label={`Delete ${row.name}`} title="Delete" disabled={busy === row.id} onClick={() => setDeleting(row)} className={`${btnSecondary} h-12 w-12 !px-0 !text-my-danger`}><Trash2 className={icon} strokeWidth={1.75} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`Delete ${row.name}`} title="Delete" disabled={pending(row.id)} onClick={() => setDeleting(row)} className={`${btnSecondary} h-12 w-12 !px-0 !text-my-danger`}><Trash2 className={icon} strokeWidth={1.75} aria-hidden="true" /></button>
                     )}
-                    <button type="button" aria-label={`${toggleLabel(row)} ${row.name}`} title={toggleLabel(row)} disabled={busy === row.id} onClick={() => void toggle(row)} className={`${row.active ? btnSecondary : btnTonal} h-12 w-12 !px-0`}><Power className={icon} strokeWidth={1.75} aria-hidden="true" /></button>
+                    <button type="button" aria-label={`${toggleLabel(row)} ${row.name}`} title={toggleLabel(row)} disabled={pending(row.id)} aria-busy={pending(row.id)} onClick={() => void toggle(row)} className={`${row.active ? btnSecondary : btnTonal} h-12 w-12 !px-0`}><BusyIcon busy={pending(row.id)} Icon={Power} /></button>
                   </span>
                 </li>
               ))}
@@ -96,9 +95,9 @@ export default function AdminWorkspacesPanel() {
                       <td className="px-4 py-3">
                         <span className="flex justify-end gap-2 whitespace-nowrap">
                           {row.active ? null : (
-                            <button type="button" disabled={busy === row.id} onClick={() => setDeleting(row)} className={`${btnSecondary} min-h-11 whitespace-nowrap px-4 !text-my-danger`}><Trash2 className={icon} strokeWidth={1.75} aria-hidden="true" />Delete</button>
+                            <button type="button" disabled={pending(row.id)} onClick={() => setDeleting(row)} className={`${btnSecondary} min-h-11 whitespace-nowrap px-4 !text-my-danger`}><Trash2 className={icon} strokeWidth={1.75} aria-hidden="true" />Delete</button>
                           )}
-                          <button type="button" disabled={busy === row.id} onClick={() => void toggle(row)} className={`${row.active ? btnSecondary : btnTonal} min-h-11 whitespace-nowrap px-4`}><Power className={icon} strokeWidth={1.75} aria-hidden="true" />{toggleLabel(row)}</button>
+                          <button type="button" disabled={pending(row.id)} aria-busy={pending(row.id)} onClick={() => void toggle(row)} className={`${row.active ? btnSecondary : btnTonal} min-h-11 whitespace-nowrap px-4`}><BusyIcon busy={pending(row.id)} Icon={Power} />{toggleLabel(row)}</button>
                         </span>
                       </td>
                     </tr>
@@ -109,12 +108,12 @@ export default function AdminWorkspacesPanel() {
             </div>
       </div>
       )}
-      {deleting ? <DeleteDialog row={deleting} onClose={() => setDeleting(null)} onDeleted={() => { setDeleting(null); void load(); }} /> : null}
+      {deleting ? <DeleteDialog row={deleting} onClose={() => setDeleting(null)} onDeleted={async () => { await load(); setDeleting(null); }} /> : null}
     </>
   );
 }
 
-function DeleteDialog({ row, onClose, onDeleted }: { row: AdminWorkspaceRow; onClose: () => void; onDeleted: () => void }) {
+function DeleteDialog({ row, onClose, onDeleted }: { row: AdminWorkspaceRow; onClose: () => void; onDeleted: () => Promise<void> }) {
   const [typed, setTyped] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -125,8 +124,9 @@ function DeleteDialog({ row, onClose, onDeleted }: { row: AdminWorkspaceRow; onC
     setError("");
     try {
       await request("delete the workspace", `/api/admin/workspaces/${encodeURIComponent(row.id)}`, jsonBody("DELETE", { confirmName: typed }));
+      // Still busy until the list shows it is gone.
+      await onDeleted();
       showSaved("Deleted");
-      onDeleted();
     } catch (failure) {
       setError((failure as Error).message);
       setSending(false);

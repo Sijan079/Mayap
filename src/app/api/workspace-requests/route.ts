@@ -14,6 +14,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the form." }, { status: 400 });
     }
 
+    // The same request sent again, after a lost answer, is still one request.
+    const same = await prisma.workspaceRequest.findFirst({ where: { requesterId: user.id, status: "PENDING", workspaceName: parsed.data.workspaceName, churchName: parsed.data.churchName }, select: { id: true, workspaceName: true, status: true } });
+    if (same) return NextResponse.json(same);
+
     const pending = await prisma.workspaceRequest.count({ where: { requesterId: user.id, status: "PENDING" } });
     if (pending >= MAX_PENDING_REQUESTS) {
       return NextResponse.json({ error: "You already have requests waiting for approval." }, { status: 429 });

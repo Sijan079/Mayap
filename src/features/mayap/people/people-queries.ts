@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { isTaken } from "@/features/mayap/app/taken";
 import type { WorkspaceContext } from "@/lib/workspace-auth";
 import { addedLabel, birthdayLabel, fullName, statusLabel, teamsLabel, type ListParams } from "./people-view";
 import { resolveBaptism } from "../../people/person-validation";
@@ -154,12 +155,23 @@ async function planCustom(client: Prisma.TransactionClient, context: WorkspaceCo
 }
 
 export async function createPerson(context: WorkspaceContext, data: CreatePersonData): Promise<WriteResult> {
+  try {
+    return await addPerson(context, data);
+  } catch (error) {
+    // The same form sent again after a lost answer: this person was already added, here and by this member.
+    if (data.id && isTaken(error) && (await prisma.person.count({ where: { id: data.id, workspaceId: context.workspaceId, createdByUserId: context.userId } }))) return { ok: true, id: data.id };
+    throw error;
+  }
+}
+
+function addPerson(context: WorkspaceContext, data: CreatePersonData): Promise<WriteResult> {
   return prisma.$transaction(async (tx) => {
     if (!(await teamsAreValid(tx, context, data.ministryIds))) return BAD_TEAMS;
     const custom = await planCustom(tx, context, data.custom);
     if (!custom.ok) return { ok: false as const, status: 400 as const, error: custom.error };
     const person = await tx.person.create({
       data: {
+        id: data.id,
         workspaceId: context.workspaceId,
         firstName: data.firstName,
         lastName: data.lastName,

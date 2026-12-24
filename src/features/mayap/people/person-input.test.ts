@@ -32,7 +32,7 @@ export function runPersonInputTests() {
   assert.equal(create(null).ok, false);
 
   // The caller can never choose the workspace, the audit fields or an archived status.
-  const sneaky = create({ firstName: "Ana", lastName: "Reyes", workspaceId: "other", createdByUserId: "x", id: "y" });
+  const sneaky = create({ firstName: "Ana", lastName: "Reyes", workspaceId: "other", createdByUserId: "x" });
   assert.ok(sneaky.ok);
   if (sneaky.ok) assert.deepEqual(Object.keys(sneaky.data).sort(), ["baptismDate", "baptismStatus", "birthdate", "custom", "email", "firstName", "gender", "lastName", "ministryIds", "notes", "phone", "status"]);
   assert.equal(create({ firstName: "Ana", lastName: "Reyes", status: "ARCHIVED" }).ok, false);
@@ -60,6 +60,17 @@ export function runPersonInputTests() {
   assert.ok(unnoted.ok);
   if (unnoted.ok) assert.equal(unnoted.data.notes, null);
   assert.equal(create({ firstName: "A", lastName: "B", notes: "x".repeat(2001) }).ok, false);
+  // The form sends its own id, so sending it twice adds one person. Editing never takes one.
+  const own = "3f0c1a52-7d1e-4b7a-9c55-0d8f6f0f2a11";
+  const repeated = create({ id: own, firstName: "A", lastName: "B" });
+  assert.equal(repeated.ok && repeated.data.id, own);
+  assert.equal(create({ id: "1", firstName: "A", lastName: "B" }).ok, false);
+  const edited = update({ id: own, firstName: "A" });
+  assert.ok(edited.ok);
+  if (edited.ok) assert.deepEqual(Object.keys(edited.data), ["firstName"]);
+  // The id is only ever used to create. A repeat counts as saved only for the same workspace and the same member.
+  const adding = readFileSync("src/features/mayap/people/people-queries.ts", "utf8");
+  assert.match(adding, /isTaken\(error\) && \(await prisma\.person\.count\(\{ where: \{ id: data\.id, workspaceId: context\.workspaceId, createdByUserId: context\.userId \} \}\)\)/);
 
   // The row menu is a browser popover, shown over the page: inside the table's scroll box it was cut off on lower rows.
   const screen = readFileSync(join(process.cwd(), "src", "features", "mayap", "app", "people-screen.tsx"), "utf8");

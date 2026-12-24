@@ -1,4 +1,5 @@
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+import { isTaken } from "@/features/mayap/app/taken";
 import prisma from "@/lib/prisma";
 import type { WorkspaceContext } from "@/lib/workspace-auth";
 import { MAX_FIELDS, type parseFieldChange, type parseNewField } from "./person-fields";
@@ -11,7 +12,6 @@ export type FieldResult = { ok: true; field: PersonFieldRecord } | { ok: false; 
 const SELECT = { id: true, name: true, type: true, adminOnly: true } as const;
 const TAKEN: FieldResult = { ok: false, status: 409, error: "A field with that name already exists. It may be archived." };
 const NOT_FOUND: FieldResult = { ok: false, status: 404, error: "Field not found." };
-const isTaken = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 
 // Admin-only fields are left out for everyone else here, on the server.
 export async function listFields(context: WorkspaceContext, archived = false): Promise<PersonFieldRecord[]> {

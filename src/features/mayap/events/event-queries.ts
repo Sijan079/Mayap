@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { memberName } from "@/features/mayap/members/member-view";
+import { isTaken } from "@/features/mayap/app/taken";
 import prisma from "@/lib/prisma";
 import type { WorkspaceContext } from "@/lib/workspace-auth";
 import { addDays, daysBetween, DEFAULT_EVENT_TYPES, eventFiles, isManager, mayTakeAttendance, nameKey, todayIn, UPCOMING_DAYS, WEEKLY_DATES, weeklyDates } from "./event-rules";
@@ -84,21 +85,28 @@ const typeAndChecker = async (context: WorkspaceContext, typeId: string, checker
   return null;
 };
 
-export async function createEvent(context: WorkspaceContext, data: { typeId: string; date: string; checkerUserId: string; weekly: boolean }): Promise<Written> {
+export async function createEvent(context: WorkspaceContext, data: { id?: string; typeId: string; date: string; checkerUserId: string; weekly: boolean }): Promise<Written> {
   if (!isManager(context.role)) return managersOnly;
   const bad = await typeAndChecker(context, data.typeId, data.checkerUserId);
   if (bad) return bad;
   const seriesId = data.weekly ? randomUUID() : null;
-  await prisma.eventDate.createMany({
-    data: (data.weekly ? weeklyDates(data.date, WEEKLY_DATES) : [data.date]).map((date) => ({
-      workspaceId: context.workspaceId,
-      typeId: data.typeId,
-      date: at(date),
-      checkerUserId: data.checkerUserId,
-      seriesId,
-      createdByUserId: context.userId,
-    })),
-  });
+  try {
+    await prisma.eventDate.createMany({
+      data: (data.weekly ? weeklyDates(data.date, WEEKLY_DATES) : [data.date]).map((date, index) => ({
+        id: index === 0 ? data.id : undefined,
+        workspaceId: context.workspaceId,
+        typeId: data.typeId,
+        date: at(date),
+        checkerUserId: data.checkerUserId,
+        seriesId,
+        createdByUserId: context.userId,
+      })),
+    });
+  } catch (error) {
+    // The same form sent again after a lost answer: all its dates were already added, here and by this member.
+    if (data.id && isTaken(error) && (await prisma.eventDate.count({ where: { id: data.id, workspaceId: context.workspaceId, createdByUserId: context.userId } }))) return { ok: true };
+    throw error;
+  }
   return { ok: true };
 }
 
@@ -248,25 +256,34 @@ export async function finishEvent(context: WorkspaceContext, id: string): Promis
   return { ok: true };
 }
 
-export async function addVisitor(context: WorkspaceContext, id: string, data: { firstName: string; lastName: string; teamId: string | null }): Promise<Written> {
+export async function addVisitor(context: WorkspaceContext, id: string, data: { id?: string; firstName: string; lastName: string; teamId: string | null }): Promise<Written> {
   const result = await open(context, id);
   if (!result.ok) return result;
   if (data.teamId && !(await prisma.ministry.count({ where: { id: data.teamId, workspaceId: context.workspaceId, ...LIVE_TEAM } }))) return { ok: false, status: 400, error: "Choose a team from the list." };
+  // The same form sent again after a lost answer: this visitor was already added, here and by this member.
+  const already = async () => Boolean(data.id && (await prisma.person.count({ where: { id: data.id, workspaceId: context.workspaceId, createdByUserId: context.userId } })));
+  if (await already()) return { ok: true };
   const name = { firstName: data.firstName, lastName: data.lastName };
   const key = nameKey(name.firstName, name.lastName);
   const known = await prisma.person.findMany({ where: { workspaceId: context.workspaceId, status: { not: "ARCHIVED" } }, select: { firstName: true, lastName: true } });
   if (known.some((person) => nameKey(person.firstName, person.lastName) === key)) return { ok: false, status: 409, error: "Someone with that name is already on the list." };
-  await prisma.person.create({
-    data: {
-      workspaceId: context.workspaceId,
-      ...name,
-      status: "VISITOR",
-      createdByUserId: context.userId,
-      updatedByUserId: context.userId,
-      ...(data.teamId && { ministries: { create: { ministryId: data.teamId } } }),
-      attendance: { create: { eventDateId: id, present: true, markedByUserId: context.userId } },
-    },
-  });
+  try {
+    await prisma.person.create({
+      data: {
+        id: data.id,
+        workspaceId: context.workspaceId,
+        ...name,
+        status: "VISITOR",
+        createdByUserId: context.userId,
+        updatedByUserId: context.userId,
+        ...(data.teamId && { ministries: { create: { ministryId: data.teamId } } }),
+        attendance: { create: { eventDateId: id, present: true, markedByUserId: context.userId } },
+      },
+    });
+  } catch (error) {
+    if (isTaken(error) && (await already())) return { ok: true };
+    throw error;
+  }
   return { ok: true };
 }
 

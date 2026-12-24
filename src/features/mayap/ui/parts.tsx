@@ -3,6 +3,7 @@
 import { Check, ChevronLeft, ChevronRight, CircleAlert, EllipsisVertical, Loader2, LogOut, Plus, RotateCcw, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { usePending } from "./use-pending";
 import { btnDanger, btnGhost, btnPrimary, btnSecondary, heading as headingStyle, icon, menuItem } from "./styles";
 
 // The pieces every Mayap screen shares, so the same job looks and works the same everywhere.
@@ -17,11 +18,16 @@ export function Problem({ text }: { text: string }) {
   );
 }
 
+// The icon of a button, or a spinner of the same size while its work is going on.
+export function BusyIcon({ busy, Icon, className = icon, strokeWidth = 1.75 }: { busy: boolean; Icon: LucideIcon; className?: string; strokeWidth?: number }) {
+  return busy ? <Loader2 className={`${className} shrink-0 animate-spin`} aria-hidden="true" /> : <Icon className={`${className} shrink-0`} strokeWidth={strokeWidth} aria-hidden="true" />;
+}
+
 // The main button of a dialog or form. It shows a spinner while saving.
 export function SubmitButton({ label, Icon = Check, busy = false, disabled = false, danger = false, onClick }: { label: string; Icon?: LucideIcon; busy?: boolean; disabled?: boolean; danger?: boolean; onClick?: () => void }) {
   return (
-    <button type={onClick ? "button" : "submit"} disabled={busy || disabled} onClick={onClick} className={danger ? btnDanger : btnPrimary}>
-      {busy ? <Loader2 className={`${icon} animate-spin`} aria-hidden="true" /> : <Icon className={icon} strokeWidth={1.75} aria-hidden="true" />}
+    <button type={onClick ? "button" : "submit"} disabled={busy || disabled} aria-busy={busy} onClick={onClick} className={danger ? btnDanger : btnPrimary}>
+      <BusyIcon busy={busy} Icon={Icon} />
       {label}
     </button>
   );
@@ -72,10 +78,32 @@ export function useUnsavedLinks(dirty: boolean, ask: (href: string) => void) {
   }, [dirty]);
 }
 
-export function LeaveQuestion({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+export function LeaveQuestion({ busy = false, onStay, onLeave }: { busy?: boolean; onStay: () => void; onLeave: () => void }) {
   return (
-    <Dialog heading="Leave without saving?" close="Stay" onClose={onStay} onSubmit={onLeave} submit={<SubmitButton danger label="Leave" Icon={LogOut} />}>
+    <Dialog heading="Leave without saving?" close="Stay" busy={busy} onClose={onStay} onSubmit={onLeave} submit={<SubmitButton danger label="Leave" Icon={LogOut} busy={busy} />}>
       <p className="m-0">Your changes will be lost.</p>
+    </Dialog>
+  );
+}
+
+// "Are you sure?" It stays open while the work is going on and says so when it fails. The screen closes it once its
+// list shows the result. onConfirm throws an Error with what to tell the person.
+export function ConfirmDialog({ heading, label, Icon, danger, busy = false, onConfirm, onClose, children }: { heading: string; label: string; Icon?: LucideIcon; danger?: boolean; busy?: boolean; onConfirm: () => Promise<void>; onClose: () => void; children?: React.ReactNode }) {
+  const { run, pending } = usePending();
+  const [problem, setProblem] = useState("");
+  const going = busy || pending("confirm");
+  const confirm = () => run("confirm", async () => {
+    setProblem("");
+    try {
+      await onConfirm();
+    } catch (failure) {
+      setProblem((failure as Error).message);
+    }
+  });
+  return (
+    <Dialog heading={heading} busy={going} onClose={onClose} onSubmit={() => void confirm()} submit={<SubmitButton label={label} Icon={Icon} danger={danger} busy={going} />}>
+      {children}
+      <Problem text={problem} />
     </Dialog>
   );
 }
@@ -85,8 +113,16 @@ export function Dialog({ heading, onClose, onSubmit, submit, start, close = "Can
   const [asking, setAsking] = useState(false);
   const root = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
   const id = useId();
 
+  // Two presses in the same instant are one: the second can land before `busy` is on screen.
+  const send = () => {
+    if (busy || pressed.current) return;
+    pressed.current = true;
+    setTimeout(() => { pressed.current = false; }, 0);
+    onSubmit?.();
+  };
   const open = () => {
     const dialog = root.current;
     if (!dialog) return;
@@ -131,7 +167,7 @@ export function Dialog({ heading, onClose, onSubmit, submit, start, close = "Can
       className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none items-end justify-center overflow-hidden border-0 bg-my-scrim p-0 text-my-ink open:flex sm:items-center sm:p-6"
     >
       <form
-        onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit?.(); }}
+        onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); send(); }}
         className={`flex max-h-[92dvh] w-full flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-[28px] bg-my-card px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-my-sheet sm:rounded-[14px] sm:p-8 sm:shadow-my-popover ${wide ? "max-w-[640px]" : "max-w-[480px]"}`}
       >
         <div className="flex flex-col gap-3">
@@ -179,10 +215,10 @@ export function Tabs<T extends string>({ label, items, value, onChange }: { labe
 }
 
 // A button on the page's title row. When space runs out the other buttons drop their names first, then the main one.
-export function HeaderButton({ label, Icon, onClick, primary = false, phone = true, disabled = false }: { label: string; Icon: LucideIcon; onClick?: () => void; primary?: boolean; phone?: boolean; disabled?: boolean }) {
+export function HeaderButton({ label, Icon, onClick, primary = false, phone = true, disabled = false, busy = false }: { label: string; Icon: LucideIcon; onClick?: () => void; primary?: boolean; phone?: boolean; disabled?: boolean; busy?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} className={`${primary ? btnPrimary : btnSecondary} shrink-0 whitespace-nowrap ${phone ? "" : "max-sm:hidden"} ${primary ? "@max-[439px]:w-12 @max-[439px]:px-0" : "@max-[599px]:w-12 @max-[599px]:px-0"}`}>
-      <Icon className={icon} strokeWidth={1.75} aria-hidden="true" />
+    <button type="button" onClick={onClick} disabled={busy || disabled} aria-busy={busy} aria-label={label} title={label} className={`${primary ? btnPrimary : btnSecondary} shrink-0 whitespace-nowrap ${phone ? "" : "max-sm:hidden"} ${primary ? "@max-[439px]:w-12 @max-[439px]:px-0" : "@max-[599px]:w-12 @max-[599px]:px-0"}`}>
+      <BusyIcon busy={busy} Icon={Icon} />
       <span className={primary ? "@max-[439px]:sr-only" : "@max-[599px]:sr-only"}>{label}</span>
     </button>
   );
@@ -200,7 +236,7 @@ export function FloatingAdd({ label, onClick }: { label: string; onClick: () => 
 export type RowAction = { label: string; Icon: LucideIcon; run: () => void; danger?: boolean };
 
 // The three-dot menu at the end of a row. The browser shows it above everything and closes it on Escape or a tap outside.
-export function RowMenu({ name, actions }: { name: string; actions: RowAction[] }) {
+export function RowMenu({ name, actions, busy = false }: { name: string; actions: RowAction[]; busy?: boolean }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -220,7 +256,7 @@ export function RowMenu({ name, actions }: { name: string; actions: RowAction[] 
   };
   return (
     <span className="relative z-10 inline-flex shrink-0">
-      <button ref={button} type="button" popoverTarget={id} aria-label={`More for ${name}`} title="More" className={`${btnGhost} min-h-11 w-11 !px-0`}><EllipsisVertical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></button>
+      <button ref={button} type="button" popoverTarget={id} disabled={busy} aria-busy={busy} aria-label={`More for ${name}`} title="More" className={`${btnGhost} min-h-11 w-11 !px-0`}><BusyIcon busy={busy} Icon={EllipsisVertical} className="h-5 w-5" /></button>
       <div ref={menu} id={id} popover="auto" onBeforeToggle={(event) => { if (event.newState === "open") place(); }} onToggle={watch} style={{ bottom: "auto", left: "auto" }} className="fixed m-0 w-48 flex-col gap-1 rounded-[14px] border border-my-line bg-my-card p-2 text-my-ink shadow-my-popover open:flex">
         {actions.map(({ label, Icon, run, danger }) => (
           <button key={label} type="button" onClick={() => { menu.current?.hidePopover(); run(); }} className={`${menuItem} ${danger ? "text-my-danger" : "text-my-ink"}`}><Icon className={icon} strokeWidth={1.75} aria-hidden="true" />{label}</button>
@@ -231,9 +267,9 @@ export function RowMenu({ name, actions }: { name: string; actions: RowAction[] 
 }
 
 // Bringing something back from the archive is always one tap.
-export function RestoreButton({ name, onClick }: { name: string; onClick: () => void }) {
+export function RestoreButton({ name, busy, onClick }: { name: string; busy: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={`Restore ${name}`} title="Restore" className={`${btnGhost} min-h-11 shrink-0 whitespace-nowrap px-3 max-sm:w-11 max-sm:px-0`}><RotateCcw className={icon} strokeWidth={1.75} aria-hidden="true" /><span className="max-sm:hidden">Restore</span></button>
+    <button type="button" onClick={onClick} disabled={busy} aria-busy={busy} aria-label={`Restore ${name}`} title="Restore" className={`${btnGhost} min-h-11 shrink-0 whitespace-nowrap px-3 max-sm:w-11 max-sm:px-0`}><BusyIcon busy={busy} Icon={RotateCcw} /><span className="max-sm:hidden">Restore</span></button>
   );
 }
 
@@ -252,7 +288,7 @@ export function Pager({ from, to, total, previous, next }: { from: number; to: n
 const back = "-ml-1 inline-flex min-h-11 items-center gap-1 self-start rounded-[10px] pr-2 font-semibold text-my-brand no-underline hover:bg-my-brand-tint";
 
 // The way back to the list, at the top of a detail page. With an address it is a link; otherwise a button.
-export function BackLink({ label, href, onClick }: { label: string; href?: string; onClick?: (event: React.MouseEvent) => void }) {
-  const inside = <><ChevronLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />{label}</>;
-  return href ? <Link href={href} onClick={onClick} className={back}>{inside}</Link> : <button type="button" onClick={onClick} className={back}>{inside}</button>;
+export function BackLink({ label, href, busy = false, onClick }: { label: string; href?: string; busy?: boolean; onClick?: (event: React.MouseEvent) => void }) {
+  const inside = <><BusyIcon busy={busy} Icon={ChevronLeft} className="h-5 w-5" />{label}</>;
+  return href ? <Link href={href} aria-busy={busy} onClick={onClick} className={back}>{inside}</Link> : <button type="button" onClick={onClick} className={back}>{inside}</button>;
 }

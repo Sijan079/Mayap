@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Prisma } from "@prisma/client";
 import { isGlobalApiPathForProxy } from "../../../lib/proxy-paths.ts";
-import { acceptInvite, mayInvite, parseInvite } from "./invite-rules.ts";
+import { mailSettings } from "../../../lib/mail-settings.ts";
+import { inviteEmail } from "./invite-email.ts";
+import { acceptInvite, INVITE_DAYS, mayInvite, parseInvite } from "./invite-rules.ts";
 
 const read = (file: string) => readFileSync(file, "utf8");
 const now = new Date("2026-12-24T08:00:00Z");
@@ -36,6 +38,10 @@ export async function runMayapInviteTests() {
   assert.deepEqual(parseInvite({ email: " Ana@Example.com ", role: "MEMBER" }), { ok: true, data: { email: "ana@example.com", role: "MEMBER" } });
   assert.deepEqual(parseInvite({ email: "ana", role: "MEMBER" }), { ok: false, error: "Enter a full email address." });
   assert.equal(parseInvite({ email: "ana@example.com", role: "OWNER" }).ok, false);
+
+  // The link has a time limit; the access it gives does not, and the screen says so.
+  assert.equal(INVITE_DAYS, 30);
+  assert.match(read("src/features/mayap/app/settings-members.tsx"), /Join within \{INVITE_DAYS\} days\. Access doesn&apos;t expire\./);
 
   // Only an Owner makes Admins, and a Member invites nobody.
   assert.equal(mayInvite("OWNER", "ADMIN"), true);
@@ -80,6 +86,22 @@ export async function runMayapInviteTests() {
     assert.ok(origin !== -1 && source.indexOf(check, origin) > origin, file);
     assert.doesNotMatch(source, /inviteUserByEmail|getErrorMessage/, file);
   }
+  // The email says who, where and the link. Names people typed are text, never code.
+  const mail = inviteEmail({ inviter: "Ana <b>", workspace: "Youth & \"Choir\"\r\nBcc: x@example.com", link: "https://app.example.com/workspaces?invite=i1" });
+  assert.equal(mail.subject, 'Join Youth & "Choir" Bcc: x@example.com on Mayap');
+  assert.match(mail.text, /https:\/\/app\.example\.com\/workspaces\?invite=i1/);
+  assert.match(mail.text, /within 30 days/);
+  assert.match(mail.html, /Ana &lt;b&gt;/);
+  assert.match(mail.html, /Youth &amp; &quot;Choir&quot;/);
+  assert.doesNotMatch(mail.html, /<b>/);
+  // Google shows the code in groups of four, so spaces are fine. Without both settings nothing is sent.
+  assert.deepEqual(mailSettings({ MAIL_USER: " mayap@example.com ", MAIL_APP_PASSWORD: "abcd efgh ijkl mnop" }), { user: "mayap@example.com", pass: "abcdefghijklmnop" });
+  assert.equal(mailSettings({ MAIL_USER: "mayap@example.com" }), null);
+  const post = read(`${base}/route.ts`);
+  // The link in the email uses the site's own address, never one the caller sent.
+  assert.match(post, /shareableOrigin\(\{ appUrl: process\.env\.APP_URL/);
+  assert.match(read("src/features/mayap/members/invite-queries.ts"), /INVITES_PER_DAY\) return \{ ok: false, status: 429/);
+
   // Signing in alone never adds anyone to a workspace.
   assert.doesNotMatch(read("src/app/auth/callback/route.ts"), /workspaceMembership|invitation/i);
 

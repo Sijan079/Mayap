@@ -4,7 +4,9 @@ import { canManageMember } from "../../../lib/workspace-auth.ts";
 
 // Inviting someone: who may, and what happens when the invite is used. The invite is tied to an email and used after signing in.
 
-export const INVITE_DAYS = 7;
+export const INVITE_DAYS = 30;
+// Each invite is an email to someone outside the app, so one person can send only so many.
+export const INVITES_PER_DAY = 50;
 export type InviteRecord = { id: string; email: string; role: WorkspaceRole; expired: boolean };
 export type InviteInput = { email: string; role: "ADMIN" | "MEMBER" };
 

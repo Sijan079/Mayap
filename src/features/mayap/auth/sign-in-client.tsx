@@ -6,8 +6,9 @@ import { FormEvent, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getAuthRedirectUrl, safeNextPath } from "@/lib/auth-redirect";
 import { MayapLogo } from "@/features/mayap/ui/logo";
-import { Problem } from "@/features/mayap/ui/parts";
+import { BusyIcon, Problem } from "@/features/mayap/ui/parts";
 import { avatar, btnGhost, btnPrimary, btnSecondary, card, field, icon, initials, label, title } from "@/features/mayap/ui/styles";
+import { untilBack } from "@/features/mayap/ui/pending";
 import { firstName, LAST_ACCOUNT_KEY, parseLastAccount, type LastAccount } from "./last-account";
 
 type View = "continue" | "other" | "sent" | "expired";
@@ -21,7 +22,9 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
   const [view, setView] = useState<View>(error && EXPIRED_ERRORS.has(error) ? "expired" : "other");
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
-  const [busy, setBusy] = useState(false);
+  // Which way of signing in was pressed: only that button spins, and none can be pressed again.
+  const [working, setWorking] = useState<"" | "google" | "email">("");
+  const busy = working !== "";
   const [message, setMessage] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
 
@@ -40,7 +43,8 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
   }, [secondsLeft]);
 
   async function sendLink(address: string) {
-    setBusy(true);
+    if (busy) return;
+    setWorking("email");
     setMessage("");
     try {
       const { error: sendError } = await createClient().auth.signInWithOtp({
@@ -54,12 +58,13 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
     } catch (sendError) {
       setMessage(sendError instanceof Error ? sendError.message : "The link could not be sent. Try again.");
     } finally {
-      setBusy(false);
+      setWorking("");
     }
   }
 
   async function google(loginHint?: string) {
-    setBusy(true);
+    if (busy) return;
+    setWorking("google");
     setMessage("");
     const { error: oauthError } = await createClient().auth.signInWithOAuth({
       provider: "google",
@@ -68,10 +73,9 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
         queryParams: loginHint ? { login_hint: loginHint } : { prompt: "select_account" },
       },
     });
-    if (oauthError) {
-      setMessage(oauthError.message);
-      setBusy(false);
-    }
+    if (oauthError) setMessage(oauthError.message);
+    else await untilBack();
+    setWorking("");
   }
 
   function submitEmail(event: FormEvent<HTMLFormElement>) {
@@ -110,9 +114,9 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
                 <span className="font-semibold">Continue as {firstName(account)}</span>
                 <span className="truncate text-sm text-my-ink-muted">{account.email}</span>
               </span>
-              {busy ? <Loader2 className="h-5 w-5 animate-spin text-my-ink-mid" aria-hidden="true" /> : <ChevronRight className="h-5 w-5 text-my-ink-mid" aria-hidden="true" />}
+              <BusyIcon busy={busy} Icon={ChevronRight} className="h-5 w-5 text-my-ink-mid" />
             </button>
-            <button type="button" className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}>
+            <button type="button" disabled={busy} className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}>
               <ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />
               Use another account
             </button>
@@ -123,8 +127,10 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
           <>
             <h1 className={`${title} !whitespace-normal`}>Sign in</h1>
             <button type="button" disabled={busy} onClick={() => void google()} className={`${btnSecondary} w-full gap-3`}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- static brand file */}
-              <img src="/brand/google-g.svg" alt="" width={20} height={20} />
+              {working === "google" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : (
+                // eslint-disable-next-line @next/next/no-img-element -- static brand file
+                <img src="/brand/google-g.svg" alt="" width={20} height={20} />
+              )}
               Continue with Google
             </button>
             <div className="flex items-center gap-3" aria-hidden="true">
@@ -147,12 +153,12 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
                 />
               </label>
               <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
-                {busy ? <Loader2 className={`${icon} animate-spin`} aria-hidden="true" /> : <Mail className={icon} strokeWidth={1.75} aria-hidden="true" />}
+                <BusyIcon busy={working === "email"} Icon={Mail} />
                 Email me a sign-in link
               </button>
             </form>
             {account ? (
-              <button type="button" className={btnGhost} onClick={() => { setView("continue"); setMessage(""); }}><ChevronLeft className={icon} strokeWidth={1.75} aria-hidden="true" />Back</button>
+              <button type="button" disabled={busy} className={btnGhost} onClick={() => { setView("continue"); setMessage(""); }}><ChevronLeft className={icon} strokeWidth={1.75} aria-hidden="true" />Back</button>
             ) : null}
           </>
         ) : null}
@@ -168,10 +174,10 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
             </div>
             <div className="flex flex-col gap-2">
               <button type="button" disabled={busy || secondsLeft > 0} onClick={() => void sendLink(sentTo)} className={`${btnSecondary} w-full`}>
-                <RotateCw className={icon} strokeWidth={1.75} aria-hidden="true" />
+                <BusyIcon busy={busy} Icon={RotateCw} />
                 {secondsLeft > 0 ? `Resend link in 0:${String(secondsLeft).padStart(2, "0")}` : "Resend link"}
               </button>
-              <button type="button" className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}><ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />Use another email</button>
+              <button type="button" disabled={busy} className={btnGhost} onClick={() => { setView("other"); setMessage(""); }}><ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />Use another email</button>
             </div>
           </>
         ) : null}
@@ -187,9 +193,9 @@ export default function SignInClient({ next, error }: { next?: string; error?: s
             </div>
             <div className="flex flex-col gap-2">
               {account ? (
-                <button type="button" disabled={busy} onClick={() => continueAs(account)} className={`${btnPrimary} w-full`}><Send className={icon} strokeWidth={1.75} aria-hidden="true" />Send a new link</button>
+                <button type="button" disabled={busy} onClick={() => continueAs(account)} className={`${btnPrimary} w-full`}><BusyIcon busy={busy} Icon={Send} />Send a new link</button>
               ) : null}
-              <button type="button" className={account ? btnGhost : `${btnPrimary} w-full`} onClick={() => { setView("other"); setMessage(""); }}>
+              <button type="button" disabled={busy} className={account ? btnGhost : `${btnPrimary} w-full`} onClick={() => { setView("other"); setMessage(""); }}>
                 <ArrowLeftRight className={icon} strokeWidth={1.75} aria-hidden="true" />
                 Sign in another way
               </button>

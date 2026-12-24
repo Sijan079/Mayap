@@ -1,11 +1,14 @@
 "use client";
 
-import { Check, CheckCheck, Plus, Search, UserPlus, X } from "lucide-react";
+import { Check, CheckCheck, ClipboardCheck, FileText, Plus, Search, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { BackLink, Dialog, HeaderButton, LeaveQuestion, Problem, SubmitButton, Tabs, useUnsavedLinks, useUnsavedWarning } from "@/features/mayap/ui/parts";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { BackLink, BusyIcon, ConfirmDialog, Dialog, HeaderButton, LeaveQuestion, Problem, SubmitButton, Tabs, useUnsavedLinks, useUnsavedWarning } from "@/features/mayap/ui/parts";
 import { showSaved } from "@/features/mayap/ui/saved";
 import { avatar, btnPrimary, btnSecondary, card, chip, field, icon, initials, label, page, tableHead, title } from "@/features/mayap/ui/styles";
+import { repeatable } from "@/features/mayap/ui/pending";
+import { readJson } from "@/features/mayap/ui/request";
+import { usePending } from "@/features/mayap/ui/use-pending";
 import DetailsPanel from "./details-panel";
 import type { EventDetails, SheetData, SheetPerson } from "./event-types";
 import { eventsUrl, send, shortDate, typeTone } from "./parts";
@@ -22,10 +25,21 @@ export default function AttendanceScreen({ workspaceSlug, initial }: { workspace
 }
 
 type Mark = boolean | null;
+const VIEWS = [{ id: "attendance", name: "Attendance", Icon: ClipboardCheck }, { id: "details", name: "Details", Icon: FileText }] as const;
 const word = (mark: Mark) => (mark === null ? "unmarked" : mark ? "present" : "absent");
 
 function Take({ initial, back, url }: { initial: SheetData; back: string; url: string }) {
   const router = useRouter();
+  const { run, pending } = usePending();
+  const [moving, startMove] = useTransition();
+  // Which button is taking the person off this page. It stays busy until the next page is there.
+  const [pressed, setPressed] = useState("");
+  const going = pending("go") || moving;
+  const go = (button: string, work: () => Promise<void>) => {
+    if (going) return;
+    setPressed(button);
+    void run("go", work);
+  };
   const [sheet, setSheet] = useState(initial);
   const [team, setTeam] = useState("");
   const [query, setQuery] = useState("");
@@ -57,9 +71,8 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
   const settled = () => Promise.all([everyone.current, ...queues.current.values()]).then(() => {});
   const reload = async () => {
     await settled();
-    const response = await fetch(url, { cache: "no-store" }).catch(() => null);
-    if (!response?.ok) return;
-    const next = (await response.json()) as SheetData;
+    const next = await readJson<SheetData>(url);
+    if (!next) return;
     kept.current = new Map(next.people.map((person) => [person.id, person.present]));
     setSheet(next);
   };
@@ -124,25 +137,26 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
     setSaving(false);
   };
   const leave = async (to = "") => {
-    if (draft && !to) return setLeaving(back);
+    if (draft && !to) {
+      setFinishing(false);
+      return setLeaving(back);
+    }
     await settled();
-    router.push(to || back);
-    router.refresh();
+    startMove(() => {
+      router.push(to || back);
+      router.refresh();
+    });
   };
   const finish = async () => {
     await settled();
-    if (failed.current.size > 0) {
-      setFinishing(false);
-      setProblem("Some marks were not saved. Tap them again, then press Done.");
-      return;
-    }
+    if (failed.current.size > 0) throw new Error("Some marks were not saved. Tap them again, then press Done.");
     const error = await send("mark the event as done", `${url}/done`, "POST");
-    setFinishing(false);
-    if (error) return setProblem(error);
+    if (error) throw new Error(error);
     showSaved("Marked as done");
+    if (draft) void reload();
     await leave();
   };
-  const done = () => (finished ? void leave() : unmarked > 0 ? setFinishing(true) : void finish());
+  const done = () => (finished ? go("done", () => leave()) : unmarked > 0 ? setFinishing(true) : go("done", () => finish().catch((failure: Error) => setProblem(failure.message))));
 
   const dots = (person: SheetPerson) => (
     <span className="inline-flex gap-1.5" role="img" aria-label={`Present ${person.lastTwo.filter(Boolean).length} of the last ${person.lastTwo.length}`}>
@@ -157,18 +171,19 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
 
   return (
     <main className={`${page} pb-28 sm:pb-8`}>
-      <BackLink label="Events" href={back} onClick={(event) => { event.preventDefault(); void leave(); }} />
-      <div className="flex items-center gap-3 max-sm:flex-wrap">
-        <div className="flex min-w-0 flex-1 flex-wrap max-sm:basis-full items-center gap-x-3 gap-y-1">
-          <h1 className={`${title} !whitespace-normal break-words`}>{sheet.title || sheet.type}</h1>
+      <BackLink label="Events" href={back} busy={going && pressed === "back"} onClick={(event) => { event.preventDefault(); go("back", () => leave()); }} />
+      {/* The title keeps room for its longest word. When space runs out the tabs become icons, then Done, then both go below. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex max-w-full flex-1 flex-wrap max-sm:basis-full items-center gap-x-3 gap-y-1">
+          <h1 className={`${title} !whitespace-normal !break-words`}>{sheet.title || sheet.type}</h1>
           <span className={`${chip} shrink-0 ${typeTone(sheet.type)}`}>{sheet.title ? `${sheet.type}, ` : ""}{shortDate(sheet.date)}</span>
         </div>
         <div role="tablist" aria-label="Event" className={`${card} flex shrink-0 gap-1 p-1 max-sm:w-full`}>
-          {(["attendance", "details"] as const).map((item) => (
-            <button key={item} type="button" role="tab" aria-selected={view === item} onClick={() => setView(item)} className={`min-h-11 rounded-[10px] px-4 font-semibold max-sm:flex-1 ${view === item ? "bg-my-brand-tint text-my-brand" : "text-my-ink-mid hover:bg-my-sand"}`}>{item === "attendance" ? "Attendance" : "Details"}</button>
+          {VIEWS.map(({ id, name, Icon }) => (
+            <button key={id} type="button" role="tab" aria-selected={view === id} title={name} onClick={() => setView(id)} className={`inline-flex min-h-11 items-center justify-center rounded-[10px] px-4 font-semibold max-sm:flex-1 sm:@max-[599px]:w-11 sm:@max-[599px]:px-0 ${view === id ? "bg-my-brand-tint text-my-brand" : "text-my-ink-mid hover:bg-my-sand"}`}><Icon className="hidden h-5 w-5 sm:@max-[599px]:block" strokeWidth={1.75} aria-hidden="true" /><span className="sm:@max-[599px]:sr-only">{name}</span></button>
           ))}
         </div>
-        {view === "details" || sheet.future ? null : <HeaderButton primary phone={false} label="Done" Icon={Check} onClick={done} />}
+        {view === "details" || sheet.future ? null : <HeaderButton primary phone={false} label="Done" Icon={Check} busy={going && pressed === "done"} disabled={going} onClick={done} />}
       </div>
       {view === "details" ? <DetailsPanel sheet={sheet} value={draft ?? sheet} changed={draft !== null} busy={saving} problem={detailsProblem} onChange={({ title, details, files }) => setDraft({ title, details, files })} onSave={() => void saveDetails()} />
       : sheet.future ? <p className="m-0">Attendance opens on {shortDate(sheet.date)}.</p>
@@ -243,23 +258,24 @@ function Take({ initial, back, url }: { initial: SheetData; back: string; url: s
       <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 border-t border-my-line bg-my-card px-4 py-3 sm:hidden">
         <span className="flex-1 text-lg font-semibold tabular-nums">{present}<span className="font-normal text-my-ink-muted"> of {people.length}</span></span>
         <button type="button" onClick={markAll} aria-label="Mark all present" className={`${btnSecondary} w-12 !px-0`}><CheckCheck className={icon} strokeWidth={1.75} aria-hidden="true" /></button>
-        <button type="button" onClick={done} className={btnPrimary}><Check className={icon} strokeWidth={2} aria-hidden="true" />Done</button>
+        <button type="button" disabled={going} aria-busy={going && pressed === "done"} onClick={done} className={btnPrimary}><BusyIcon busy={going && pressed === "done"} Icon={Check} strokeWidth={2} />Done</button>
       </div>
       </>}
       {leaving ? (
-        <LeaveQuestion onStay={() => setLeaving("")} onLeave={() => void leave(leaving)} />
+        <LeaveQuestion busy={going} onStay={() => setLeaving("")} onLeave={() => go("leave", () => leave(leaving))} />
       ) : null}
-      {visitor ? <AddVisitor url={url} teams={sheet.teams} onClose={() => setVisitor(false)} onAdded={() => { setVisitor(false); void reload(); }} /> : null}
+      {visitor ? <AddVisitor url={url} teams={sheet.teams} onClose={() => setVisitor(false)} onAdded={async () => { await reload(); setVisitor(false); }} /> : null}
       {finishing ? (
-        <Dialog heading="Mark as done?" onClose={() => setFinishing(false)} onSubmit={() => void finish()} submit={<SubmitButton label="Done" />}>
+        <ConfirmDialog heading="Mark as done?" label="Done" busy={moving} onConfirm={finish} onClose={() => setFinishing(false)}>
           <p className="m-0">{unmarked} unmarked will be counted absent.</p>
-        </Dialog>
+        </ConfirmDialog>
       ) : null}
     </main>
   );
 }
 
-function AddVisitor({ url, teams, onClose, onAdded }: { url: string; teams: SheetData["teams"]; onClose: () => void; onAdded: () => void }) {
+function AddVisitor({ url, teams, onClose, onAdded }: { url: string; teams: SheetData["teams"]; onClose: () => void; onAdded: () => Promise<void> }) {
+  const [withId] = useState(repeatable);
   const [firstName, setFirst] = useState("");
   const [lastName, setLast] = useState("");
   const [teamId, setTeam] = useState("");
@@ -269,11 +285,14 @@ function AddVisitor({ url, teams, onClose, onAdded }: { url: string; teams: Shee
     if (busy || !firstName.trim()) return;
     setBusy(true);
     setProblem("");
-    const error = await send("add the visitor", `${url}/visitors`, "POST", { firstName, lastName, teamId: teamId || null });
-    setBusy(false);
-    if (error) return setProblem(error);
+    const error = await send("add the visitor", `${url}/visitors`, "POST", withId({ firstName, lastName, teamId: teamId || null }));
+    if (error) {
+      setBusy(false);
+      return setProblem(error);
+    }
+    // Still busy until the list shows them.
+    await onAdded();
     showSaved("Visitor added");
-    onAdded();
   };
   return (
     <Dialog heading="Add visitor" busy={busy} dirty={Boolean(firstName || lastName || teamId)} onClose={onClose} onSubmit={() => void add()} submit={<SubmitButton label="Add" Icon={Plus} busy={busy} disabled={!firstName.trim()} />}>
